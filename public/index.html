@@ -90,6 +90,7 @@
           </div>
         </div>
         <div id="message-area" class="message-area">
+          <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite"></div>
           <div id="empty" class="empty" role="status">
             <span class="avatar" aria-hidden="true">
               <svg class="icon empty-logo"><use href="#logo"/></svg>
@@ -97,7 +98,6 @@
             </span>
             <h3 id="empty-title"></h3><p id="empty-copy"></p>
           </div>
-          <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite"></div>
         </div>
         <p id="chat-error" class="error" role="status" hidden></p>
         <form id="compose" class="compose">

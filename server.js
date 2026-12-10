@@ -15,6 +15,14 @@ const assets = new Map([
 ]);
 let presenceTimer;
 
+function containsLinkOrHandle(message) {
+  const text = message.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '');
+  const handle = /@[\p{L}\p{N}_]/u;
+  const scheme = /(?:\b[a-z][a-z\d+.-]*:\/\/|\b(?:https?|mailto|tel|sms|data|javascript):\s*\S)/i;
+  const host = /(?:^|[^\p{L}\p{N}_-])(?:www\.|(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?[.。｡])+[\p{L}]{2,}|(?:\d{1,3}\.){3}\d{1,3})(?![\p{L}\p{N}_-])/iu;
+  return handle.test(text) || scheme.test(text) || host.test(text);
+}
+
 function eventFrame(event, data) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
@@ -159,7 +167,7 @@ const server = createServer(async (req, res) => {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 12_000) {
+      if (size > 12_800) {
         res.writeHead(413, { Connection: 'close' }).end();
         return;
       }
@@ -174,6 +182,7 @@ const server = createServer(async (req, res) => {
       if (!peer?.stream || visitor.room !== data.room) return res.writeHead(409).end();
       const message = typeof data.text === 'string' ? data.text.trim() : '';
       if (!message || message.length > 2000) return res.writeHead(400).end();
+      if (containsLinkOrHandle(message)) return res.writeHead(422).end();
       if (now - visitor.lastMessage < 175) return res.writeHead(429).end();
       visitor.lastMessage = now;
       emit(peer, 'message', { room: visitor.room, message, own: false });

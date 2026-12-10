@@ -6,6 +6,7 @@ const start = get('start');
 const chat = get('chat');
 const input = get('message');
 const messages = get('messages');
+const messageArea = get('message-area');
 const emojiPicker = get('emoji-picker');
 const emojiToggle = get('emoji-toggle');
 const emojiOptions = get('emoji-options');
@@ -70,6 +71,8 @@ function setState(nextState, nextRoom, partner) {
   get('empty-title').textContent = title;
   get('empty-copy').textContent = copy;
   get('empty').hidden = state === 'connected' && messages.childElementCount > 0;
+  messageArea.classList.toggle('partner-left', state === 'partner-left');
+  if (state === 'partner-left') messageArea.scrollTop = messageArea.scrollHeight;
   get('chat-error').hidden = true;
   updateControls();
   if (!wasConnected && state === 'connected') input.focus();
@@ -119,8 +122,7 @@ stream.addEventListener('message', (event) => {
   get('empty').hidden = true;
   messages.append(bubble);
   if (messages.childElementCount > 300) messages.firstElementChild.remove();
-  const area = get('message-area');
-  area.scrollTop = area.scrollHeight;
+  messageArea.scrollTop = messageArea.scrollHeight;
 });
 
 async function send(data) {
@@ -129,7 +131,7 @@ async function send(data) {
     headers: { 'Content-Type': 'application/json', 'X-Visitor': visitor },
     body: JSON.stringify(data),
   });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  if (!response.ok) throw new Error(`Request failed (${response.status})`, { cause: response.status });
 }
 
 async function changeChat(data, errorId) {
@@ -208,9 +210,11 @@ get('compose').addEventListener('submit', async (event) => {
   try {
     await send({ action: 'message', text: value, room: messageRoom });
     if (room === messageRoom && input.value === value) input.value = '';
-  } catch {
+  } catch (failure) {
     if (room === messageRoom) {
-      error.textContent = 'Message could not be sent. Please try again.';
+      error.textContent = failure.cause === 422
+        ? 'FOR PRIVACY HERE YOU CANNOT DISPLAY YOUR PRIVATE DETAILS'
+        : 'Message could not be sent. Please try again.';
       error.hidden = false;
     }
   } finally {
