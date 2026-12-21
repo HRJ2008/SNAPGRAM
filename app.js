@@ -85,19 +85,19 @@ async function postAuth(path,body) {
   if(!response.ok) throw new Error(data.error||'Please try again.');
   return data;
 }
-function OtpDialog({email,onClose,onVerified}) {
+function OtpDialog({email,onClose,onVerified,google=false}) {
   const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   async function submit(event) {
     event.preventDefault(); setError(''); setNotice(''); setBusy(true);
     try {
-      const data=await postAuth('/api/auth/signup/verify',{email,code});
-      onVerified(data.profile);
+      const data=await postAuth(google?'/api/auth/google/verify':'/api/auth/signup/verify',{email,code});
+      onVerified(data.profile,data.recovery);
     } catch(error) { setError(error.message||'Unable to verify this code.'); }
     finally { setBusy(false); }
   }
   async function resend() {
     setError(''); setNotice(''); setBusy(true);
-    try { await postAuth('/api/auth/signup/resend',{email}); setNotice('If this account is awaiting verification, a new code has been sent.'); }
+    try { await postAuth(google?'/api/auth/google/resend':'/api/auth/signup/resend',{email}); setNotice('If this account is awaiting verification, a new code has been sent.'); }
     catch(error) { setError(error.message||'Could not resend the code.'); }
     finally { setBusy(false); }
   }
@@ -155,12 +155,18 @@ function AuthPage() {
           history.replaceState(null,'','/auth.html');
           if(!code) throw new Error(params.get('error_description')||'Google sign-in was not completed.');
           const result=await postAuth('/api/auth/google/callback',{code});
-          if(live) { setStatus(old=>({...old,authenticated:true,profile:result.profile})); setNotice('Signed in with Google.'); }
+          if(live) {
+            if(result.verificationRequired) { setPendingEmail(result.email); setDialog('google-otp'); }
+            else { setStatus(old=>({...old,authenticated:true,profile:result.profile})); setNotice('Signed in with Google.'); }
+          }
         } else if(params.get('recovery')==='1') {
           history.replaceState(null,'','/auth.html');
           if(!code) throw new Error('This password reset link is invalid or expired. Request a new one.');
-          await postAuth('/api/auth/password/recovery',{code});
-          if(live) { setRecoveryReady(true); setDialog('password'); }
+          const result=await postAuth('/api/auth/password/recovery',{code});
+          if(live) {
+            if(result.verificationRequired) { setPendingEmail(result.email); setDialog('google-otp'); }
+            else { setRecoveryReady(true); setDialog('password'); }
+          }
         }
       } catch(error) {
         if(live) setNotice(error.message||'Authentication could not be completed.');
@@ -187,6 +193,7 @@ function AuthPage() {
   }
   async function login(values) {
     const result=await postAuth('/api/auth/password/login',values);
+    if(result.verificationRequired) { setPendingEmail(result.email); setDialog('google-otp'); return; }
     setStatus(old=>({...old,authenticated:true,profile:result.profile}));
     setNotice('Signed in successfully.');
   }
@@ -202,7 +209,7 @@ function AuthPage() {
   return h(React.Fragment,null,h(AuthHeader),h('main',{id:'auth-box',className:'auth-box'+(signup?' show-signup':'')},h(AuthForm,{...formProps,signup:false,active:!signup}),h(AuthForm,{...formProps,signup:true,active:signup}),h(WelcomePanel,{onSwitch:change})),
     notice&&h('div',{className:'auth-notice',role:'status'},notice),
     status.authenticated&&h('div',{className:'session-status',role:'status'},'Signed in as '+(status.profile?.name||status.profile?.email||'user'),h('button',{type:'button',onClick:signOut},'Sign out')),
-    dialog==='otp'&&h(OtpDialog,{email:pendingEmail,onClose:()=>setDialog(''),onVerified:profile=>{setStatus(old=>({...old,authenticated:true,profile}));setDialog('');setNotice('Email verified. You are signed in.');}}),
+    (dialog==='otp'||dialog==='google-otp')&&h(OtpDialog,{google:dialog==='google-otp',email:pendingEmail,onClose:()=>setDialog(''),onVerified:(profile,recovery)=>{setStatus(old=>({...old,authenticated:true,profile}));if(recovery){setRecoveryReady(true);setDialog('password');}else{setDialog('');setNotice('Email verified. You are signed in.');}}}),
     dialog==='forgot'&&h(ForgotDialog,{email:pendingEmail,onClose:()=>setDialog('')}),
     dialog==='password'&&recoveryReady&&h(PasswordDialog,{onClose:()=>{setDialog('');setRecoveryReady(false)},onUpdated:()=>{setDialog('');setRecoveryReady(false);setStatus(old=>({...old,authenticated:true}));setNotice('Password updated successfully.')}}));
 }

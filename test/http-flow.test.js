@@ -4,6 +4,8 @@ const { spawn } = require('node:child_process');
 const net = require('node:net');
 const http = require('node:http');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 
 function availablePort() {
   return new Promise((resolve, reject) => {
@@ -45,7 +47,7 @@ function request(port, pathname, { method = 'GET', origin = 'https://libra.examp
   });
 }
 
-function mockAuthServer(port) {
+function mockAuthServer(port, storePath) {
   const script = `
     const user = {
       id: 'durable-user-id',
@@ -57,6 +59,16 @@ function mockAuthServer(port) {
     };
     global.fetch = async (url, options) => {
       const parsed = new URL(url);
+      if (parsed.pathname === '/rest/v1/libra_otp_verified') {
+        const fs = require('node:fs');
+        if (options.headers.Authorization !== 'Bearer fixture-access-token') return { ok: false, status: 401 };
+        if (options.method === 'POST') {
+          fs.writeFileSync(process.env.FIXTURE_STORE, options.body);
+          return { ok: true, status: 204 };
+        }
+        const rows = fs.existsSync(process.env.FIXTURE_STORE) ? [{ proof: JSON.parse(fs.readFileSync(process.env.FIXTURE_STORE, 'utf8')).proof }] : [];
+        return { ok: true, status: 200, json: async () => rows };
+      }
       if (parsed.pathname.endsWith('/signup')) return { ok: true, status: 200, json: async () => ({ id: user.id, email: user.email }) };
       if (parsed.pathname.endsWith('/verify')) return { ok: true, status: 200, json: async () => ({
         access_token: 'fixture-access-token', refresh_token: 'fixture-refresh-token', expires_in: 3600, user
@@ -81,6 +93,7 @@ function mockAuthServer(port) {
     SUPABASE_URL: 'https://fixture.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture',
     SESSION_SECRET: 'integration-fixture-secret-that-is-not-a-credential',
+    FIXTURE_STORE: storePath,
   });
   return spawn(process.execPath, ['-e', script], {
     cwd: path.join(__dirname, '..'),
@@ -112,7 +125,9 @@ async function stop(child) {
 
 test('HTTP signup verification keeps an encrypted session valid across server restart', async () => {
   const port = await availablePort();
-  let child = mockAuthServer(port);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'libra-test-'));
+  const storePath = path.join(directory, 'store.json');
+  let child = mockAuthServer(port, storePath);
   try {
     await waitReady(port, child);
     let response = await request(port, '/auth.html');
@@ -135,7 +150,7 @@ test('HTTP signup verification keeps an encrypted session valid across server re
     const cookie = setCookie.split(';')[0];
 
     await stop(child);
-    child = mockAuthServer(port);
+    child = mockAuthServer(port, storePath);
     await waitReady(port, child);
     response = await request(port, '/api/auth/status', { cookie });
     assert.equal(response.status, 200);
@@ -150,5 +165,6 @@ test('HTTP signup verification keeps an encrypted session valid across server re
     assert.equal(response.status, 403);
   } finally {
     await stop(child);
+    fs.rmSync(directory, { recursive: true, force: true });
   }
 });

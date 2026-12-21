@@ -15,6 +15,14 @@ const tokens = new Map();
 const codeChallenges = new Map();
 const recoveryEmails = new Map();
 const passwords = new Map();
+const proofs = new Map();
+const usedCodes = new Set();
+let storeAvailable = true;
+for (const email of ['returning@example.test', 'recovery@example.test', 'tamper@example.test']) {
+  const key = require('node:crypto').createHash('sha256').update(process.env.SESSION_SECRET).digest();
+  const id = `user-${email}`;
+  proofs.set(id, require('node:crypto').createHmac('sha256', key).update(JSON.stringify(['libra-signup-otp-v1', id, email])).digest('hex'));
+}
 
 function result(status, data = {}) {
   return { status, ok: status >= 200 && status < 300, json: async () => data };
@@ -42,6 +50,19 @@ global.fetch = async (url, options) => {
   const body = options.body ? JSON.parse(options.body) : {};
   calls.push({ url: parsed.toString(), options, body });
 
+  if (parsed.pathname === '/rest/v1/libra_otp_verified') {
+    if (!storeAvailable) return result(503);
+    const user = tokens.get((options.headers.Authorization || '').replace(/^Bearer /, ''));
+    if (!user) return result(401);
+    if (options.method === 'POST') {
+      if (body.user_id !== user.id) return result(403);
+      proofs.set(user.id, body.proof);
+      return result(204);
+    }
+    return result(200, proofs.has(user.id) ? [{ proof: proofs.get(user.id) }] : []);
+  }
+  if (parsed.pathname.endsWith('/otp')) return result(200);
+
   if (parsed.pathname.endsWith('/signup')) {
     if (body.email === 'autoconfirm@example.test') return result(200, issueTokens(body.email));
     return result(200, { id: `user-${body.email}`, email: body.email });
@@ -49,6 +70,13 @@ global.fetch = async (url, options) => {
   if (parsed.pathname.endsWith('/resend')) return result(200);
   if (parsed.pathname.endsWith('/verify')) {
     if (body.token === '000000') return result(400);
+    if (body.token === '111111') return result(400);
+    if (body.token === '222222') return result(200, issueTokens(body.email, { userId: 'another-user-id' }));
+    if (body.type === 'email') {
+      const key = `${body.email}:${body.token}`;
+      if (usedCodes.has(key)) return result(400);
+      usedCodes.add(key);
+    }
     if (body.token === '999999') return result(200, issueTokens(body.email, { emailConfirmed: false }));
     if (body.token === '888888') return result(200, issueTokens('someoneelse@example.test'));
     return result(200, issueTokens(body.email));
@@ -205,9 +233,27 @@ test('Google uses Supabase hosted OAuth with PKCE and requires its verified prov
     cookie: oauthCookie,
   });
   assert.equal(callback.status, 200);
-  assert.equal(callback.data.profile.email, 'google@example.test');
-  assert(sessionCookie(callback));
+  assert.equal(callback.data.verificationRequired, true);
+  assert.equal(callback.data.email, 'google@example.test');
+  assert.equal(sessionCookie(callback), undefined);
+  const pending = callback.headers['Set-Cookie'].find(value => value.startsWith('libra_google_pending=')).split(';')[0];
+  for (const code of ['000000', '111111', '222222']) {
+    const failed = await call('/api/auth/google/verify', { body: { code }, cookie: pending });
+    assert.equal(failed.status, 400);
+    assert.equal(sessionCookie(failed), undefined);
+  }
+  const verified = await call('/api/auth/google/verify', { body: { code: '123456' }, cookie: pending });
+  assert.equal(verified.status, 200);
+  assert(sessionCookie(verified));
+  const replay = await call('/api/auth/google/verify', { body: { code: '123456' }, cookie: pending });
+  assert.equal(replay.status, 400);
   assert(!JSON.stringify(callback.data).includes('access-'));
+
+  start = await call('/api/auth/google/start', { method: 'GET' });
+  codeChallenges.set('google-code', new URL(start.headers.Location).searchParams.get('code_challenge'));
+  const returning = await call('/api/auth/google/callback', { body: { code: 'google-code' }, cookie: start.headers['Set-Cookie'].split(';')[0] });
+  assert.equal(returning.status, 200);
+  assert(sessionCookie(returning));
 
   callback = await call('/api/auth/google/callback', {
     body: { code: 'google-code' },
@@ -246,6 +292,49 @@ test('Google uses Supabase hosted OAuth with PKCE and requires its verified prov
   assert.equal(sessionCookie(callback), undefined);
 });
 
+test('missing or forged proof and unavailable storage never issue a session', async () => {
+  for (const proof of [undefined, 'f'.repeat(64)]) {
+    if (proof) proofs.set('user-forged@example.test', proof); else proofs.delete('user-forged@example.test');
+    const response = await call('/api/auth/password/login', { body: { email: 'forged@example.test', password: 'correct-password' } });
+    assert.equal(response.status, 200);
+    assert.equal(response.data.verificationRequired, true);
+    assert.equal(sessionCookie(response), undefined);
+  }
+  storeAvailable = false;
+  try {
+    const response = await call('/api/auth/password/login', { body: { email: 'returning@example.test', password: 'correct-password' } });
+    assert.equal(response.status, 502);
+    assert.equal(sessionCookie(response), undefined);
+  } finally { storeAvailable = true; }
+});
+
+test('sessions fail closed when the proof store fails or a proof is removed', async () => {
+  const login = await call('/api/auth/password/login', { body: { email: 'returning@example.test', password: 'correct-password' } });
+  const cookie = sessionCookie(login);
+  storeAvailable = false;
+  try {
+    const status = await call('/api/auth/status', { method: 'GET', cookie });
+    assert.equal(status.status, 503);
+  } finally { storeAvailable = true; }
+  const proof = proofs.get('user-returning@example.test');
+  proofs.delete('user-returning@example.test');
+  try {
+    const status = await call('/api/auth/status', { method: 'GET', cookie });
+    assert.equal(status.data.authenticated, false);
+  } finally { proofs.set('user-returning@example.test', proof); }
+});
+
+test('OTP verification is limited by the pending identity, not a supplied email', async () => {
+  const login = await call('/api/auth/password/login', { body: { email: 'limit-otp@example.test', password: 'correct-password' } });
+  const pending = login.headers['Set-Cookie'].find(value => value.startsWith('libra_google_pending=')).split(';')[0];
+  for (let i = 0; i < 10; i++) {
+    const response = await call('/api/auth/google/verify', { body: { code: '000000', email: `other${i}@example.test` }, cookie: pending });
+    assert.equal(response.status, 400);
+  }
+  const blocked = await call('/api/auth/google/verify', { body: { code: '000000', email: 'different@example.test' }, cookie: pending });
+  assert.equal(blocked.status, 429);
+});
+
 test('password recovery requires a Supabase PKCE code and one-time server-granted reset session', async () => {
   const requested = await call('/api/auth/password/forgot', {
     body: { email: 'recovery@example.test' },
@@ -278,6 +367,20 @@ test('password recovery requires a Supabase PKCE code and one-time server-grante
     cookie: sessionCookie(update),
   });
   assert.equal(update.status, 403);
+});
+
+test('recovery without an OTP proof requires email verification before password update', async () => {
+  proofs.delete('user-recovery@example.test');
+  const requested = await call('/api/auth/password/forgot', { body: { email: 'recovery@example.test' } });
+  const recoveryCookie = requested.headers['Set-Cookie'].split(';')[0];
+  const recovery = await call('/api/auth/password/recovery', { body: { code: 'recovery-code' }, cookie: recoveryCookie });
+  assert.equal(recovery.data.verificationRequired, true);
+  assert.equal(sessionCookie(recovery), undefined);
+  const pending = recovery.headers['Set-Cookie'].find(value => value.startsWith('libra_google_pending=')).split(';')[0];
+  const verified = await call('/api/auth/google/verify', { body: { code: '123456' }, cookie: pending });
+  assert.equal(verified.data.recovery, true);
+  const update = await call('/api/auth/password/update', { body: { password: 'new-secure-password' }, cookie: sessionCookie(verified) });
+  assert.equal(update.status, 200);
 });
 
 test('rejects forged origins, invalid inputs, tampered cookies, and missing configuration', async () => {

@@ -1,6 +1,6 @@
 # Libra authentication setup
 
-Libra delegates identity creation, email confirmation, password checks, recovery codes, and OAuth identity linking to Supabase Auth. The server does not accept a client-supplied “verified” flag or email as proof. It only creates a session after Supabase confirms the user through `/auth/v1/user`; email sign-up additionally requires a successful Supabase `type=signup` OTP verification. User and linked-identity records are stored durably by Supabase Auth.
+Libra delegates identity, OTP delivery and verification, password checks, and OAuth linking to Supabase Auth. A separate server-signed record proves that Libra observed a successful email OTP for the Supabase user ID and email. Google email confirmation alone does not establish this proof. Every Libra session checks the record; missing or unavailable storage fails closed.
 
 The app uses only the Supabase publishable key. It does not need a Supabase service-role/secret key, Google client secret, or Google password. Google credentials belong only in the Supabase Auth provider settings.
 
@@ -10,7 +10,7 @@ Set these variables in the process environment or deployment secret manager; do 
 
 - `SUPABASE_URL`: the exact HTTPS project URL, such as `https://<project-ref>.supabase.co`.
 - `SUPABASE_PUBLISHABLE_KEY`: that project's `sb_publishable_...` key.
-- `SESSION_SECRET`: a private random value of at least 32 bytes. Keep it stable across restarts and all app instances; changing it invalidates existing cookies. Store it as a secret, never log or print it.
+- `SESSION_SECRET`: a private random value of at least 32 bytes. Keep it stable across restarts and all app instances; changing it invalidates existing cookies and OTP proofs, requiring users to verify again. Store it as a secret, never log or print it.
 - `APP_ORIGINS`: required for hosting; comma-separated canonical HTTPS origins controlled by you, e.g. `https://library.example.com`. No paths, trailing slashes, wildcards, or credentials. Every entry must be valid. The request `Host` must match an entry.
 - `PORT`: supplied by the hosting platform; local default is `3000`.
 
@@ -19,11 +19,12 @@ All Supabase values and the session secret are validated at runtime. Missing or 
 ## Supabase project configuration
 
 1. In **Authentication → Providers → Email**, enable email/password auth and require email confirmation. Do not enable email auto-confirmation. The server rejects a signup response that already contains a session.
-2. Configure the **Signup** email template to deliver the actual one-time code with `{{ .Token }}`. Keep the token numeric and the expiry/rate limits appropriate for your users. Configure a production SMTP sender. The signup form sends email, password, and display name to Supabase; only Supabase creates the durable Auth user and sends/verifies its code.
+2. Configure both the **Signup** and **Magic Link** email templates to deliver the actual one-time code with `{{ .Token }}`. Signup uses the signup code; Google users and existing accounts without a Libra proof use an email OTP from the Magic Link template. Keep the token numeric (6–10 digits) and configure expiry, provider limits, and production SMTP. Do not substitute a link for the code.
 3. Configure the **Password recovery** email template to use Supabase's normal confirmation link. The app requests recovery with a PKCE challenge and redirects to `/auth.html?recovery=1`; configure that destination in **Authentication → URL Configuration → Redirect URLs** for each deployment origin. The user must open the reset link in the same browser that requested it so its short-lived PKCE verifier cookie is available.
 4. In the same Redirect URLs list, allow the OAuth callback `https://<your-app-host>/auth.html?oauth=callback`. Add the equivalent local `http://localhost:3000/auth.html?oauth=callback` only for local testing.
 5. In **Authentication → Providers → Google**, enable Google using your existing OAuth client. In Google Cloud, the authorized redirect URI must be the Supabase callback shown by the project, normally `https://<project-ref>.supabase.co/auth/v1/callback`. Google authentication is the Supabase-hosted OAuth redirect with PKCE; Libra never handles Google credentials.
-6. Supabase Auth owns verified identity linking. Libra does not merge accounts by comparing a submitted email address. A Google callback is accepted only when Supabase returns a confirmed user with a Google identity; any automatic linking follows Supabase's verified-identity rules. There is no separate manual “link another provider” control in the current UI.
+6. Supabase Auth owns identity linking. Libra does not merge accounts by comparing submitted emails. Google users without a valid Libra proof must complete a separate email OTP; returning users with a valid proof can sign in directly. Existing accounts also need one OTP because earlier confirmations cannot prove the separate requirement.
+7. An authorized project owner must review and run [the migration](migrations/001_signup_otp.sql) in the Supabase SQL editor. It creates an RLS-protected table accessible with each user's authenticated token; the server signs proofs, so a client-writable row alone is not evidence of verification. The migration has not been applied. Keep the table in the Data API exposed schema and keep RLS enabled. No service-role key is needed. If the table or API is unavailable, authentication fails closed. If a code is consumed while storage is unavailable, retry by signing in or using the reset link and requesting a fresh email OTP.
 
 See the Supabase guides for [email/password auth](https://supabase.com/docs/guides/auth/passwords), [password recovery](https://supabase.com/docs/reference/javascript/auth-resetpasswordforemail), [Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), and [auth redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls).
 
@@ -37,6 +38,6 @@ Request limits are in process memory (60 requests per action and socket peer per
 
 ## Verification and limitations
 
-Run `npm test` for local tests using mocked Supabase responses. They cover server-side email confirmation, OTP signup, password login and recovery, PKCE OAuth, origin/cookie checks, rate limits, and encrypted-session survival across a process restart. They do not send email or contact a real Supabase project.
+Run `npm test` for local tests using mocked Supabase responses and a local fixture store. They cover OTP signup, first-time and returning Google users, invalid, expired and replayed codes, proof failures, password login and recovery, origin/cookie checks, rate limits, and restart persistence. They do not send email or contact a real Supabase project.
 
 Live provider behavior, SMTP delivery, project redirect allowlists, Google consent, Supabase's production identity-link policy, and the hosting proxy have **not** been exercised. Before production use, an authorized project owner must test a new signup (correct, invalid, and expired codes), existing-user password login, reset link completion, Google sign-in with verified and unverified identities, logout, and restart/redeployment using a test account. The application environment and Supabase project have not been configured or changed here.

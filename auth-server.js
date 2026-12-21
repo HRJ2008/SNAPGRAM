@@ -175,6 +175,39 @@ async function authRequest(config, endpoint, { method = 'POST', body, accessToke
   return { kind: 'response', response, data };
 }
 
+// Rows are client-writable under RLS, so only a server-authenticated proof counts.
+function otpProof(config, user) {
+  return crypto.createHmac('sha256', config.sessionKey)
+    .update(JSON.stringify(['libra-signup-otp-v1', user.id, emailOf(user)])).digest('hex');
+}
+
+async function otpRecord(config, user, accessToken, write = false) {
+  try {
+    const base = `${config.url}/rest/v1/libra_otp_verified`;
+    const response = await fetch(write ? base : `${base}?user_id=eq.${encodeURIComponent(user.id)}&select=proof`, {
+      method: write ? 'POST' : 'GET',
+      headers: { apikey: config.key, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json',
+        ...(write ? { Prefer: 'resolution=merge-duplicates,return=minimal' } : {}) },
+      body: write ? JSON.stringify({ user_id: user.id, proof: otpProof(config, user) }) : undefined,
+      signal: AbortSignal.timeout(10000), redirect: 'error',
+    });
+    if (!response.ok) return 'unavailable';
+    if (write) return 'ok';
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length > 1) return 'unavailable';
+    return rows.length && rows[0].proof === otpProof(config, user) ? 'ok' : 'missing';
+  } catch { return 'unavailable'; }
+}
+
+async function beginEmailOtp(res, config, user, origin, recovery = false) {
+  const sent = await authRequest(config, 'otp', { body: { email: user.email, create_user: false } });
+  if (sent.kind !== 'response' || !sent.response.ok) return reply(res, 503, { error: 'Could not send the verification code.' });
+  const pending = seal({ userId: user.id, email: user.email, origin, recovery, expiresAt: Date.now() + 600000 }, config.sessionKey);
+  return reply(res, 200, { verificationRequired: true, email: user.email }, { 'Set-Cookie': [
+    `libra_google_pending=${pending}; ${cookieFlags(origin, 600)}`, clearCookie('libra_oauth', origin),
+  ] });
+}
+
 function confirmed(user) {
   return user && (typeof user.email_confirmed_at === 'string' || typeof user.confirmed_at === 'string');
 }
@@ -197,7 +230,7 @@ function tokenResponse(data) {
     data.user && typeof data.user.id === 'string' && emailOf(data.user) ? data : null;
 }
 
-async function verifiedSession(config, data, origin, { expectedEmail, recovery = false, requiredProvider } = {}) {
+async function verifiedSession(config, data, origin, { expectedEmail, recovery = false, requiredProvider, otpCompleted = false } = {}) {
   const tokens = tokenResponse(data);
   if (!tokens) return { kind: 'invalid' };
   const result = await authRequest(config, 'user', { method: 'GET', accessToken: tokens.access_token });
@@ -213,6 +246,10 @@ async function verifiedSession(config, data, origin, { expectedEmail, recovery =
     if (!providers.includes(requiredProvider) && !hasIdentity) return { kind: 'invalid' };
   }
   if (!confirmed(user)) return { kind: 'unconfirmed' };
+  if (!otpCompleted) {
+    const gate = await otpRecord(config, user, tokens.access_token);
+    if (gate !== 'ok') return { kind: gate, user };
+  }
   const now = Date.now();
   return {
     kind: 'ok',
@@ -259,6 +296,8 @@ async function loadSession(req, res, config, origin) {
   if (result.response.ok) {
     const user = result.data;
     if (user?.id === session.userId && emailOf(user) === session.email.toLowerCase() && confirmed(user)) {
+      const gate = await otpRecord(config, user, session.accessToken);
+      if (gate !== 'ok') return { kind: gate };
       session.name = profileOf(user).name;
       return { kind: 'ok', session, user };
     }
@@ -305,6 +344,7 @@ async function handleAuth(req, res, pathname) {
   if (pathname === '/api/auth/google/start' && req.method === 'GET') {
     const config = configuration();
     if (!config || !origin) return reply(res, 503, { error: 'Authentication is not configured.' });
+    if (limited('google:start', '', 8, req.socket.remoteAddress || 'unknown')) return reply(res, 429, { error: 'Too many attempts. Please try again later.' });
     const verifier = crypto.randomBytes(32).toString('base64url');
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     const state = seal({ verifier, origin, expiresAt: Date.now() + 10 * 60 * 1000 }, config.sessionKey);
@@ -332,6 +372,8 @@ async function handleAuth(req, res, pathname) {
     '/api/auth/password/recovery',
     '/api/auth/password/update',
     '/api/auth/google/callback',
+    '/api/auth/google/verify',
+    '/api/auth/google/resend',
     '/api/auth/logout',
   ]);
   if (!routes.has(pathname)) return false;
@@ -363,7 +405,9 @@ async function handleAuth(req, res, pathname) {
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return reply(res, 400, { error: 'Invalid request.' });
 
-  const email = typeof data.email === 'string' ? data.email.trim() : '';
+  const pendingRate = pathname === '/api/auth/google/verify' || pathname === '/api/auth/google/resend' ?
+    oauthCookie(req, config, 'libra_google_pending', origin) : null;
+  const email = pendingRate?.email || (typeof data.email === 'string' ? data.email.trim() : '');
   const rateAction = pathname.split('/').slice(3).join(':');
   const peer = req.socket.remoteAddress || 'unknown';
   const accountLimit = pathname.endsWith('/verify') || pathname.endsWith('/resend') ? 10 : 8;
@@ -410,9 +454,10 @@ async function handleAuth(req, res, pathname) {
     if (result.kind !== 'response') return reply(res, 502, { error: 'Could not verify the code.' });
     if (result.response.status === 429) return reply(res, 429, { error: 'Too many attempts. Please try again later.' });
     if (!result.response.ok) return reply(res, 400, { error: 'Code is invalid or expired.' });
-    const checked = await verifiedSession(config, result.data, origin, { expectedEmail: email });
+    const checked = await verifiedSession(config, result.data, origin, { expectedEmail: email, otpCompleted: true });
     if (checked.kind === 'unavailable') return reply(res, 502, { error: 'Could not verify the account with Supabase.' });
     if (checked.kind !== 'ok') return reply(res, 400, { error: 'Code is invalid or expired.' });
+    if (await otpRecord(config, checked.user, checked.session.accessToken, true) !== 'ok') return reply(res, 503, { error: 'Verification storage is unavailable.' });
     return reply(res, 200, { ok: true, profile: profileOf(checked.user) }, {
       'Set-Cookie': sessionCookie(checked.session, config, origin),
     });
@@ -430,6 +475,7 @@ async function handleAuth(req, res, pathname) {
     if (!result.response.ok) return reply(res, 401, { error: 'Email or password is incorrect, or the email is not verified.' });
     const checked = await verifiedSession(config, result.data, origin, { expectedEmail: email });
     if (checked.kind === 'unavailable') return reply(res, 502, { error: 'Could not verify the account with Supabase.' });
+    if (checked.kind === 'missing') return beginEmailOtp(res, config, checked.user, origin);
     if (checked.kind !== 'ok') return reply(res, 401, { error: 'Email or password is incorrect, or the email is not verified.' });
     return reply(res, 200, { ok: true, profile: profileOf(checked.user) }, {
       'Set-Cookie': sessionCookie(checked.session, config, origin),
@@ -472,6 +518,7 @@ async function handleAuth(req, res, pathname) {
     }
     const checked = await verifiedSession(config, result.data, origin, { recovery: true });
     if (checked.kind === 'unavailable') return reply(res, 502, { error: 'Authentication service is unavailable.' });
+    if (checked.kind === 'missing') return beginEmailOtp(res, config, checked.user, origin, true);
     if (checked.kind !== 'ok') return reply(res, 400, { error: 'This password reset link is invalid or expired. Request a new one.' }, {
       'Set-Cookie': clearCookie('libra_recovery', origin),
     });
@@ -506,6 +553,27 @@ async function handleAuth(req, res, pathname) {
     });
   }
 
+  if (pathname === '/api/auth/google/verify' || pathname === '/api/auth/google/resend') {
+    const pending = oauthCookie(req, config, 'libra_google_pending', origin);
+    if (!pending || typeof pending.userId !== 'string' || !validEmail(pending.email))
+      return reply(res, 400, { error: 'Google verification expired. Please sign in again.' });
+    if (pathname.endsWith('/resend')) {
+      const sent = await authRequest(config, 'otp', { body: { email: pending.email, create_user: false } });
+      if (sent.kind !== 'response' || !sent.response.ok) return reply(res, 503, { error: 'Could not send the verification code.' });
+      return reply(res, 200, { ok: true });
+    }
+    if (typeof data.code !== 'string' || !/^\d{6,10}$/.test(data.code)) return reply(res, 400, { error: 'Enter the code from your email.' });
+    const result = await authRequest(config, 'verify', { body: { email: pending.email, token: data.code, type: 'email' } });
+    if (result.kind !== 'response') return reply(res, 503, { error: 'Verification service is unavailable.' });
+    if (!result.response.ok) return reply(res, 400, { error: 'Code is invalid or expired.' });
+    const checked = await verifiedSession(config, result.data, origin, { expectedEmail: pending.email, otpCompleted: true, recovery: pending.recovery === true });
+    if (checked.kind !== 'ok' || checked.user.id !== pending.userId) return reply(res, 400, { error: 'Code is invalid or expired.' });
+    if (await otpRecord(config, checked.user, checked.session.accessToken, true) !== 'ok') return reply(res, 503, { error: 'Verification storage is unavailable.' });
+    return reply(res, 200, { ok: true, profile: profileOf(checked.user), recovery: pending.recovery === true }, { 'Set-Cookie': [
+      sessionCookie(checked.session, config, origin), clearCookie('libra_google_pending', origin),
+    ] });
+  }
+
   if (pathname === '/api/auth/google/callback') {
     const oauth = oauthCookie(req, config, 'libra_oauth', origin);
     if (!oauth || typeof data.code !== 'string' || data.code.length < 1 || data.code.length > 2048) {
@@ -524,6 +592,7 @@ async function handleAuth(req, res, pathname) {
     }
     const checked = await verifiedSession(config, result.data, origin, { requiredProvider: 'google' });
     if (checked.kind === 'unavailable') return reply(res, 502, { error: 'Could not verify the Google account with Supabase.' });
+    if (checked.kind === 'missing') return beginEmailOtp(res, config, checked.user, origin);
     if (checked.kind !== 'ok') {
       return reply(res, 401, { error: 'Google did not provide a verified email address.' }, {
         'Set-Cookie': clearCookie('libra_oauth', origin),
