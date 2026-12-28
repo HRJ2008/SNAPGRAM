@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 550" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+ <clipPath id="globe"><circle r="166"/></clipPath>
+ <linearGradient id="sea" x2=".5" y2="1"><stop stop-color="#ecfff6"/><stop offset="1" stop-color="#aff2d3"/></linearGradient>
+ <linearGradient id="land" x2=".1" y2="1"><stop stop-color="#65df9e"/><stop offset="1" stop-color="#23c887"/></linearGradient>
+ <linearGradient id="bubble" x2=".15" y2="1"><stop stop-color="#1ad38a"/><stop offset="1" stop-color="#00ae72"/></linearGradient>
+ <path id="star" d="M0-18Q2-2 15 0Q2 2 0 18Q-2 2-15 0Q-2-2 0-18Z"/>
+ <path id="green" d="M-106-26Q-106-70-60-70H60Q106-70 106-26V24Q106 66 61 66H-29L-74 101Q-80 105-79 97L-75 65Q-106 59-106 24Z"/>
+ <path id="white" d="M-75-12Q-75-55-27-55H27Q75-55 75-12V10Q75 49 41 53L47 77Q48 83 42 80L3 54H-28Q-75 54-75 11Z"/>
+</defs>
+<path fill="#e4f9ed" d="M62 317C32 236 93 188 160 155C237 117 254 22 377 56C449 76 445 142 524 199C625 272 553 356 506 394C447 443 424 530 294 497C181 467 106 435 62 317"/>
+<ellipse cx="319" cy="506" rx="147" ry="10" fill="#d9f3e6"/>
+<g stroke="#093b31" stroke-width="2.7">
+<path stroke-dasharray="6 9" d="M107 375C1 335 28 249 97 277S55 357 85 242M406 428C508 478 590 405 562 355"/>
+<g transform="translate(311 282) rotate(16)">
+<circle r="166" fill="url(#sea)"/>
+<g clip-path="url(#globe)">
+<g fill="url(#land)" stroke-width="2.1">
+<path d="M-176-80L-109-144L-40-148L-51-124Q-57-112-75-110L-86-96L-78-83L-56-91Q-43-94-37-77L-18-71Q-10-60-27-52L-48-48L-58-28Q-68-26-74-12L-82-7L-81 6L-94-1Q-123-2-111 17L-86 21L-75 34L-57 36L-44 24L-13 31L0 44L22 52Q35 57 27 72L14 86L12 103L-14 126L-19 145L-17 162L-37 159Q-49 149-48 125L-56 94L-75 80Q-84 73-76 48L-82 40L-114 28L-132-3L-168-25Z"/>
+<path d="M-63-163L13-178L33-143L20-128L15-109L-6-94Q-21-91-21-108L-29-123L-45-125Z"/>
+<path d="M53-160L75-105L53-91Q42-84 50-68L67-72L83-84L89-76L79-63L64-61L58-51L36-48L37-30Q40-25 57-37L71-31L86-17L99-24L121-9L113 2L99 0L91-9L65-5L52-17L27-12Q15-11 8 4L4 22L22 43L48 42L61 59L70 97Q76 113 92 104L111 89L112 63L134 33L117 33L109 18L131 23L149 3L169 21L192-89Z"/>
+<path d="M17-74L28-90L34-74L28-65L18-65Z"/>
+</g>
+<g stroke="#065a46" opacity=".43" stroke-width="1.55">
+<ellipse rx="76" ry="166"/><ellipse rx="135" ry="166"/>
+<path d="M0-166V166M-166 0H166M-160-55Q0-22 160-55M-160 55Q0 84 160 55M-137-99Q0-52 137-99M-108-130Q0-77 108-130M-126 107Q0 141 126 107"/>
+</g>
+<path d="M101-145A165 165 0 0 1-114 108L-7 188L175 142L181-101Z" fill="#068057" stroke="none" opacity=".12"/>
+</g>
+<circle r="166" stroke-width="3.4"/>
+</g>
+<g transform="translate(162 152) rotate(-12)">
+ <use href="#white" y="6" fill="#093b31"/><use href="#white" fill="white"/>
+ <g fill="#008e60" stroke="none"><circle cx="-34" r="10"/><circle r="10"/><circle cx="34" r="10"/></g>
+</g>
+<path stroke-dasharray="6 8" d="M265 102C316 34 378 100 335 104C295 108 365 31 449 94"/>
+<g transform="translate(425 84) rotate(-6)" stroke-width="3">
+ <path fill="#65e3ad" d="M5 27L134-31L73 92L53 56L30 72L31 39Z"/>
+ <path fill="white" d="M-4 20L134-31L31 39Z"/>
+ <path fill="#009566" d="M30 72L43 45L60 57Z"/>
+ <path fill="white" d="M43 45L134-31L73 92Z"/>
+</g>
+<g transform="translate(187 378) rotate(11)" stroke-width="3.2">
+ <use href="#green" y="7" fill="#093b31"/><use href="#green" fill="url(#bubble)"/>
+ <path d="M0 38C-9 31-48 10-48-15C-48-44-14-50 0-28C14-50 48-44 48-15C48 10 9 31 0 38Z" fill="white" stroke-width="2.5"/>
+</g>
+<g transform="translate(481 357) rotate(17)" stroke-width="3.2">
+ <circle r="66" cy="5" fill="#093b31"/><circle r="66" fill="#ffda66"/>
+ <path d="M-34 10C-22 47 23 47 34 10" stroke-width="5"/>
+ <g fill="#093b31"><ellipse cx="-19" cy="-12" rx="4.5" ry="10"/><ellipse cx="19" cy="-12" rx="4.5" ry="10"/></g>
+</g>
+<path d="M87 97L74 80M109 83L105 62M70 115L51 108M548 314L567 299M560 333L582 327" stroke-width="4"/>
+<g fill="#ffda66"><use href="#star" transform="translate(519 225) scale(1.3)"/><use href="#star" x="57" y="213"/><use href="#star" transform="translate(377 467) scale(.76)"/></g>
+<use href="#star" x="223" y="65" fill="#18d28f"/>
+<g fill="#093b31" stroke="none"><circle cx="568" cy="190" r="4"/><circle cx="51" cy="407" r="5"/><circle cx="490" cy="464" r="4"/><circle cx="270" cy="50" r="3"/></g>
+</g></svg>

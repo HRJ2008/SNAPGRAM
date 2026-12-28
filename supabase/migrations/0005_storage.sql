@@ -1,0 +1,2 @@
+-- Reserved. Text-only chat. No Storage buckets or public file policies.
+-- Support attachments are handled entirely in the browser.

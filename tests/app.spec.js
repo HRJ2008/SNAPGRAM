@@ -1,0 +1,153 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { unzipSync } from "fflate";
+import { readFile } from "node:fs/promises";
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+async function checkLayout(page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+}
+async function audit(page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(
+    violations.map((v) => [
+      v.id,
+      v.nodes.slice(0, 3).map((n) => [n.target, n.failureSummary]),
+    ]),
+  ).toEqual([]);
+}
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(button(page, "Agree and continue")).toBeVisible();
+});
+
+test("keyboard, accessibility settings, language and persistence", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await checkLayout(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight <= innerHeight,
+    ),
+  ).toBeTruthy();
+  await audit(page);
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Accessibility")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("switch").click();
+  await button(page, "Animations").click();
+  await page.getByRole("switch", { name: "Emoji" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("switch")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Accessibility")).toBeFocused();
+  await button(page, "English").click();
+  await page.getByRole("button", { name: /हिन्दी/ }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+  await expect(page.locator("html")).toHaveClass("contrast");
+  await button(page, "ऐक्सेसिबिलिटी").click();
+  await button(page, "एनिमेशन").click();
+  await expect(page.getByRole("switch", { name: "इमोजी" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await checkLayout(page);
+  await page.locator(".start").click();
+  await expect(page.locator(".chat-list")).toBeVisible();
+  await checkLayout(page);
+});
+
+test("find help and download local draft with screenshot", async ({ page }) => {
+  await button(page, "Help").click();
+  await page.getByRole("searchbox").fill("keyboard");
+  await expect(page.locator("details")).toHaveCount(1);
+  await page.locator("summary").click();
+  await expect(page.locator("details p")).toBeVisible();
+  await button(page, "Contact support").click();
+  await expect(button(page, "Next")).toBeDisabled();
+  await page.locator("textarea").fill("Draft only");
+  const png = await page.screenshot();
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles({ name: "example.png", mimeType: "image/png", buffer: png });
+  await button(page, "Next").click();
+  await expect(page.getByText(/Support email is not configured/)).toBeVisible();
+  const downloading = page.waitForEvent("download");
+  await button(page, "Download draft (.zip)").click();
+  const zip = unzipSync(await readFile(await (await downloading).path()));
+  expect(new TextDecoder().decode(zip["issue.txt"])).toBe("Draft only");
+  expect(Buffer.compare(zip["screenshot-1.png"], png)).toBe(0);
+});
+test("chat creation, composer, search, profile and reset", async ({ page }) => {
+  await page.locator(".start").click();
+  await expect(page.locator(".chat")).toBeVisible();
+  await audit(page);
+  await button(page, "Unread").click();
+  await expect(page.locator(".entry")).toHaveCount(2);
+  await button(page, "All").click();
+  await page.getByRole("searchbox").fill("book");
+  await expect(page.locator(".entry")).toHaveCount(1);
+  await page.locator(".entry").click();
+  await page.getByRole("searchbox").clear();
+  await button(page, "New chat").click();
+  await page.getByLabel("Conversation name").fill("Local notes");
+  await button(page, "Start chat").click();
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await input.fill("   ");
+  await expect(button(page, "Send")).toBeDisabled();
+  await input.fill("Line one");
+  await input.press("Shift+Enter");
+  await input.pressSequentially("Line two");
+  await input.press("Enter");
+  await expect(page.locator(".bubble")).toHaveCount(1);
+  await button(page, "Emoji").click();
+  await button(page, "😊").click();
+  await button(page, "Send").click();
+  await button(page, "Search messages").click();
+  await page.getByPlaceholder("Search loaded messages").fill("two");
+  await expect(page.locator(".bubble")).toHaveCount(1);
+  await button(page, "Profile").click();
+  await page.getByLabel("Display name").fill("New name");
+  await button(page, "Save changes").click();
+  await page.reload();
+  await expect(page.locator(".bubble")).toHaveCount(2);
+  await expect(page.locator(".me")).toHaveText("N");
+  await button(page, "Settings").click();
+  await button(page, "Reset local demo").click();
+  await button(page, "Reset local demo").click();
+  await expect(page.locator(".entry")).toHaveCount(5);
+  await button(page, "Settings").click();
+  await button(page, "Exit demo").click();
+  await expect(page.locator(".start")).toBeVisible();
+});
+test("small screen, separate panes and per-chat drafts", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 680 });
+  await page.locator(".start").click();
+  await page.locator(".entry").first().click();
+  await checkLayout(page);
+  await expect(page.locator("aside")).toBeHidden();
+  await page.locator("textarea").fill("unsent");
+  await button(page, "Back to chats").click();
+  await page.locator(".entry").nth(1).click();
+  await expect(page.locator("textarea")).toBeEmpty();
+  await button(page, "Back to chats").click();
+  await page.locator(".entry").first().click();
+  await expect(page.locator("textarea")).toHaveValue("unsent");
+  await page.locator("textarea").fill("x".repeat(4000));
+  await button(page, "Send").click();
+  await checkLayout(page);
+});

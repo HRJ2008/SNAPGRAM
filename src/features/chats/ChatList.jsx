@@ -1,0 +1,155 @@
+import { useState, useEffect } from "react";
+import { Settings, SquarePen, Search, Monitor } from "lucide-react";
+import { useApp, Brand, IconButton, Avatar } from "../../ui";
+import { db } from "../../lib/supabase";
+
+export default function ChatList({
+  profile,
+  chats,
+  select,
+  selected,
+  more,
+  paging,
+  loadMore,
+}) {
+  const { open, t, settings } = useApp();
+  const [filter, setFilter] = useState("");
+  const [unread, setUnread] = useState(false);
+  useEffect(() => {
+    if (selected && !chats.find((c) => c.chat_id === selected)?.last) {
+      setFilter("");
+      setUnread(false);
+    }
+  }, [selected]);
+  const term = filter.trim().toLowerCase();
+  const results = chats.filter(
+    (c) =>
+      (!unread || c.unread) &&
+      [c.peer.display_name, c.last?.body].some((v) =>
+        v?.toLowerCase().includes(term),
+      ),
+  );
+  return (
+    <>
+      <div className="rail-head">
+        <Brand />
+        <IconButton
+          label={t("Settings", "सेटिंग्स")}
+          icon={Settings}
+          onClick={() => open("settings")}
+        />
+        {profile && (
+          <button
+            className="me"
+            aria-label={t("Profile", "प्रोफ़ाइल")}
+            onClick={() => open("profile")}
+          >
+            <Avatar name={profile.display_name} />
+          </button>
+        )}
+      </div>
+      <div className="tools">
+        <div className="title">
+          <h1>{t("Chats", "चैट")}</h1>
+          <IconButton
+            label={t("New chat", "नई चैट")}
+            icon={SquarePen}
+            onClick={() => open("create")}
+          />
+        </div>
+        <label className="search">
+          <Search size={18} />
+          <input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder={t(
+              "Search chats or latest messages",
+              "चैट या आखिरी मैसेज खोजें",
+            )}
+            aria-label={t("Search chats", "चैट खोजें")}
+          />
+        </label>
+        <div className="filters">
+          {[false, true].map((v) => (
+            <button
+              key={String(v)}
+              aria-pressed={v === unread}
+              onClick={() => setUnread(v)}
+            >
+              {v ? t("Unread", "बिना पढ़े") : t("All", "सभी")}
+            </button>
+          ))}
+        </div>
+      </div>
+      <nav className="chat-list" aria-label={t("Conversations", "चैट")}>
+        {results.map((c) => {
+          const date = c.last && new Date(c.last.created_at);
+          return (
+            <button
+              className="entry"
+              key={c.chat_id}
+              aria-current={c.chat_id === selected}
+              onClick={() => select(c.chat_id)}
+            >
+              <Avatar name={c.peer.icon || c.peer.display_name} />
+              <span className="cell">
+                <strong>{c.peer.display_name}</strong>
+                <span>
+                  {c.last?.body || t("No messages yet", "अभी कोई मैसेज नहीं")}
+                </span>
+              </span>
+              <span className="meta">
+                {date &&
+                  (date.toDateString() === new Date().toDateString()
+                    ? date.toLocaleTimeString(settings.lang, {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })
+                    : date.toLocaleDateString(settings.lang, {
+                        day: "numeric",
+                        month: "short",
+                      }))}
+                {c.unread && (
+                  <span
+                    className="unread"
+                    role="img"
+                    aria-label={t("Unread", "बिना पढ़े")}
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
+        {!results.length && (
+          <p className="empty">
+            {!profile
+              ? t("Loading chats…", "चैट लोड हो रही हैं…")
+              : term
+                ? t("No matches in loaded chats", "लोड की गई चैट में कुछ नहीं मिला")
+                : unread
+                  ? t("All caught up", "सभी पढ़े गए")
+                  : t(
+                      "No chats yet. Start a new chat.",
+                      "अभी कोई चैट नहीं। नई चैट शुरू करें।",
+                    )}
+          </p>
+        )}
+        {more && (
+          <button className="secondary" disabled={paging} onClick={loadMore}>
+            {t("Load more chats", "और चैट लोड करें")}
+          </button>
+        )}
+      </nav>
+      {!db && (
+        <div className="demo">
+          <Monitor size={17} />
+          {t(
+            "Local demo · Only on this device",
+            "लोकल डेमो · सिर्फ़ इस डिवाइस पर",
+          )}
+        </div>
+      )}
+    </>
+  );
+}

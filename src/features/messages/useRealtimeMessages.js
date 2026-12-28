@@ -1,0 +1,107 @@
+import { useEffect, useState, useCallback } from "react";
+import { db, query } from "../../lib/supabase";
+import { history, historySize, mergeMessages } from "./messages";
+
+export function useRealtimeMessages(chat) {
+  const [list, setList] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [more, setMore] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const id = chat.chat_id;
+  const append = useCallback(
+    (m) => setList((old) => mergeMessages(old, [m])),
+    [],
+  );
+  // Mark only the message actually loaded. A newer arrival cannot be cleared by a stale request.
+  const latest = list.at(-1)?.id;
+  useEffect(() => {
+    if (!db || !chat.unread || latest !== chat.last?.id || !latest) return;
+    function seen() {
+      if (!document.hidden)
+        query(db.rpc("mark_read", { target: id, seen: latest })).catch(() =>
+          setStatus("error"),
+        );
+    }
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [latest, chat.unread, chat.last?.id, id, revision]);
+  useEffect(() => {
+    if (!db) return;
+    let active = true;
+    let failed = false;
+    let generation = 0;
+    async function reload() {
+      const current = ++generation;
+      try {
+        const page = await history(id);
+        if (!active || current !== generation) return;
+        // After a long disconnect, discard disjoint history so paging can fill the gap.
+        setList((old) => {
+          const gap =
+            page.length === historySize &&
+            old.length &&
+            !old.some((m) => m.id === page[0].id);
+          return mergeMessages(
+            gap ? old.filter((m) => m.id > page.at(-1).id) : old,
+            page,
+          );
+        });
+        setMore(page.length === historySize);
+        setStatus(failed ? "error" : "ready");
+      } catch {
+        if (active) setStatus("error");
+      }
+    }
+    const channel = db
+      .channel("history:" + id)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: "chat_id=eq." + id,
+        },
+        ({ new: m }) => {
+          if (active) append(m);
+        },
+      )
+      .subscribe((state) => {
+        if (!active) return;
+        if (state === "SUBSCRIBED") {
+          failed = false;
+          reload();
+        } else {
+          failed = true;
+          setStatus("error");
+        }
+      });
+    reload();
+    return () => {
+      active = false;
+      db.removeChannel(channel);
+    };
+  }, [id, revision, append]);
+  async function earlier() {
+    setStatus("paging");
+    try {
+      const page = await history(id, list[0].id);
+      setList((old) => mergeMessages(page, old));
+      setMore(page.length === historySize);
+      setStatus("ready");
+    } catch {
+      setStatus("error");
+    }
+  }
+  return db
+    ? {
+        list,
+        status,
+        more,
+        earlier,
+        append,
+        retry: () => setRevision((x) => x + 1),
+      }
+    : { list: chat.messages, status: "ready" };
+}
