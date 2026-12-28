@@ -175,6 +175,11 @@ a {
   display: grid;
   place-items: center;
 }
+.splash img,
+.brand img {
+  aspect-ratio: 1;
+  border-radius: 23%;
+}
 .splash img {
   width: 76px;
   animation: pop 0.55s ease-out;

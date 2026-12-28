@@ -82,7 +82,7 @@ export default function App() {
   }, [user?.id]);
   const loading = (
     <div className="splash" role="status">
-      <img src="/mark.svg" alt="Snapgram" />
+      <img src="/snapgram.png" alt="Snapgram" />
     </div>
   );
   if (splash || user === undefined) return loading;

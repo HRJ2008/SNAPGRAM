@@ -4,7 +4,7 @@ export const useApp = () => useContext(Context);
 export function Brand() {
   return (
     <div className="brand">
-      <img src="/mark.svg" alt="" />
+      <img src="/snapgram.png" alt="" />
       Snapgram
     </div>
   );
