@@ -69,7 +69,7 @@ export default function App() {
   useEffect(() => {
     const timer = setTimeout(
       () => setSplash(false),
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100,
     );
     return () => clearTimeout(timer);
   }, []);
@@ -82,7 +82,7 @@ export default function App() {
   }, [user?.id]);
   const loading = (
     <div className="splash" role="status">
-      <img src="/snapgram.png" alt="Snapgram" />
+      <img src="/snapgram.png" srcSet="/snapgram@2x.webp 2x" alt="Snapgram" />
     </div>
   );
   if (splash || user === undefined) return loading;

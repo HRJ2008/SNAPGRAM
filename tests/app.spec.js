@@ -30,6 +30,9 @@ test("keyboard, accessibility settings, language and persistence", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page).toHaveTitle("Snapgram");
+  await expect(page.locator(".mast .brand")).toHaveText("Snapgram");
+  await expect(page.locator(".intro h1")).toHaveText("Welcome to Snapgram");
   await checkLayout(page);
   expect(
     await page.evaluate(
@@ -54,6 +57,7 @@ test("keyboard, accessibility settings, language and persistence", async ({
   await page.getByRole("button", { name: /हिन्दी/ }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+  await expect(page.locator(".intro h1")).toHaveText("Snapgram में आपका स्वागत है");
   await expect(page.locator("html")).toHaveClass("contrast");
   await button(page, "ऐक्सेसिबिलिटी").click();
   await button(page, "एनिमेशन").click();
@@ -67,6 +71,7 @@ test("keyboard, accessibility settings, language and persistence", async ({
   await checkLayout(page);
   await page.locator(".start").click();
   await expect(page.locator(".chat-list")).toBeVisible();
+  await expect(page.locator(".rail-head .brand")).toHaveText("Snapgram");
   await checkLayout(page);
 });
 
@@ -88,7 +93,9 @@ test("find help and download local draft with screenshot", async ({ page }) => {
   await expect(page.getByText(/Support email is not configured/)).toBeVisible();
   const downloading = page.waitForEvent("download");
   await button(page, "Download draft (.zip)").click();
-  const zip = unzipSync(await readFile(await (await downloading).path()));
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("snapgram-support.zip");
+  const zip = unzipSync(await readFile(await download.path()));
   expect(new TextDecoder().decode(zip["issue.txt"])).toBe("Draft only");
   expect(Buffer.compare(zip["screenshot-1.png"], png)).toBe(0);
 });
