@@ -28,9 +28,7 @@ export default function ChatView({ chat, exit, localSend, drafts }) {
           <span className="cell">
             <strong>{chat.peer.display_name}</strong>
             {!db && (
-              <span>
-                {t("Local demo · No delivery", "लोकल डेमो · मैसेज नहीं भेजे जाएँगे")}
-              </span>
+              <span>{t("No delivery", "मैसेज नहीं भेजे जाएँगे")}</span>
             )}
           </span>
         </button>

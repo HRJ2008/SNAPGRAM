@@ -1,0 +1,153 @@
+﻿.signin-body {
+  width: min(100%, 380px);
+  text-align: left;
+  animation: signin-in 250ms ease-out;
+}
+@keyframes signin-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.signin .signin-body h1 {
+  font-size: clamp(1.75rem, 2.7vw, 2.25rem);
+  letter-spacing: -0.045em;
+  line-height: 1.18;
+}
+.signin-body p {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.google-button,
+.signin-submit {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px;
+  box-shadow: 0 3px 8px #07392b0d;
+}
+.google-button {
+  margin-top: 20px;
+  gap: 12px;
+}
+.google-button svg {
+  width: 21px;
+}
+.signin-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.signin-divider::before,
+.signin-divider::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.signin h2 {
+  font-size: 1.4rem;
+}
+.signin form p {
+  font-size: 0.94rem;
+}
+.signin-field {
+  display: flex;
+  align-items: center;
+  padding: 0 17px;
+  gap: 12px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: white;
+  margin: 16px 0;
+  border-radius: 14px;
+}
+.signin-field:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.signin-field input {
+  background: transparent;
+  border: 0;
+  padding-inline: 0;
+  color: var(--ink);
+  outline: none;
+}
+.otp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 0.94rem;
+}
+.signin [role="alert"] {
+  color: #a12323;
+}
+@media (max-width: 760px) {
+  .hero:has(.signin) .world {
+    width: min(48%, 20svh);
+  }
+  .mast:has(.icon) nav button span {
+    display: none;
+  }
+  .mast:has(.icon) .inline {
+    gap: 2px;
+  }
+}
+@media (max-width: 350px) {
+  .mast:has(.icon) .brand img {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  .signin-body {
+    width: min(100%, 470px);
+    font-size: 1.1rem;
+  }
+  .signin .signin-body h1 {
+    font-size: clamp(1.85rem, 3.2vw, 2.8rem);
+  }
+  .signin-body > p {
+    font-size: 1.2rem;
+  }
+  .signin h2 {
+    font-size: 1.65rem;
+  }
+  .signin form p {
+    font-size: 1.05rem;
+  }
+  .mast .inline {
+    position: relative;
+  }
+  .mast .inline .icon {
+    position: absolute;
+    right: calc(100% + 4px);
+  }
+}
+.otp-email {
+  overflow-wrap: anywhere;
+}
+.otp-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(5px, 1.2vw, 12px);
+  margin: 16px 0;
+}
+.otp-boxes input {
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 650;
+  border: 1px solid #829c93;
+  background: white;
+  padding: 8px 0;
+  border-radius: 12px;
+  caret-color: var(--green);
+}
+.otp-boxes input:focus {
+  border-color: var(--green);
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}

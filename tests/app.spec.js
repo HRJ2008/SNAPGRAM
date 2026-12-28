@@ -3,6 +3,15 @@ import AxeBuilder from "@axe-core/playwright";
 import { unzipSync } from "fflate";
 import { readFile } from "node:fs/promises";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
+async function openChatFixture(page) {
+  await page.route("**/src/features/auth/AuthProvider.jsx*", async (route) => {
+    const response = await route.fetch({
+      url: new URL("/tests/chat-session.jsx", page.url()).href,
+    });
+    await route.fulfill({ response });
+  });
+  await page.reload();
+}
 async function checkLayout(page) {
   expect(
     await page.evaluate(
@@ -69,7 +78,7 @@ test("keyboard, accessibility settings, language and persistence", async ({
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 320, height: 640 });
   await checkLayout(page);
-  await page.locator(".start").click();
+  await openChatFixture(page);
   await expect(page.locator(".chat-list")).toBeVisible();
   await expect(page.locator(".rail-head .brand")).toHaveText("Snapgram");
   await checkLayout(page);
@@ -100,7 +109,7 @@ test("find help and download local draft with screenshot", async ({ page }) => {
   expect(Buffer.compare(zip["screenshot-1.png"], png)).toBe(0);
 });
 test("chat creation, composer, search, profile and reset", async ({ page }) => {
-  await page.locator(".start").click();
+  await openChatFixture(page);
   await expect(page.locator(".chat")).toBeVisible();
   await audit(page);
   await button(page, "Unread").click();
@@ -134,16 +143,16 @@ test("chat creation, composer, search, profile and reset", async ({ page }) => {
   await expect(page.locator(".bubble")).toHaveCount(2);
   await expect(page.locator(".me")).toHaveText("N");
   await button(page, "Settings").click();
-  await button(page, "Reset local demo").click();
-  await button(page, "Reset local demo").click();
+  await button(page, "Reset chats").click();
+  await button(page, "Reset chats").click();
   await expect(page.locator(".entry")).toHaveCount(5);
   await button(page, "Settings").click();
-  await button(page, "Exit demo").click();
+  await button(page, "Exit").click();
   await expect(page.locator(".start")).toBeVisible();
 });
 test("small screen, separate panes and per-chat drafts", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 680 });
-  await page.locator(".start").click();
+  await openChatFixture(page);
   await page.locator(".entry").first().click();
   await checkLayout(page);
   await expect(page.locator("aside")).toBeHidden();
@@ -157,4 +166,54 @@ test("small screen, separate panes and per-chat drafts", async ({ page }) => {
   await page.locator("textarea").fill("x".repeat(4000));
   await button(page, "Send").click();
   await checkLayout(page);
+});
+test("both sign-in methods require a provider and ignore old local sessions", async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    localStorage.setItem("snapgram:demoActive", "true"),
+  );
+  await page.reload();
+  await page.locator(".start").click();
+  await page.locator(".google-button").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.locator("input[type=email]").fill("otp@example.test");
+  await button(page, "Send OTP").click();
+  await expect(page.getByRole("alert")).toContainText("No code was sent");
+  await expect(page.locator(".otp-boxes")).toHaveCount(0);
+  await expect(page.locator(".messenger")).toHaveCount(0);
+});
+
+test("email OTP supports six digits, paste, rejection and changing address", async ({
+  page,
+}) => {
+  await page.route("**/src/lib/supabase.js*", async (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: "export const db={auth:{onAuthStateChange(cb){cb('INITIAL_SESSION',null);return {data:{subscription:{unsubscribe(){}}}}},signInWithOtp:async({email})=>{if(email!=='otp@example.test')throw Error('Wrong email')},verifyOtp:async({type,email,token})=>{throw Error(type==='email'&&email==='otp@example.test'&&token==='012345'?'Invalid code':'Wrong payload')}}};export const query=p=>p,partialConfig=false,googleEnabled=async()=>false;",
+    }),
+  );
+  await page.reload();
+  await page.locator(".start").click();
+  await page.locator("input[type=email]").fill("otp@example.test");
+  await button(page, "Send OTP").click();
+  const boxes = page.locator(".otp-boxes input");
+  await expect(boxes).toHaveCount(6);
+  await expect(boxes.first()).toBeFocused();
+  await page.keyboard.type("01");
+  await page.keyboard.press("Backspace");
+  await expect(boxes.nth(1)).toBeFocused();
+  await expect(button(page, "Verify OTP")).toBeDisabled();
+  await boxes.first().fill("012345");
+  await expect(boxes.last()).toHaveValue("5");
+  await button(page, "Verify OTP").click();
+  await expect(page.getByRole("alert")).toHaveText("Invalid code");
+  await expect(page.locator(".messenger")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Resend OTP/ })).toBeDisabled();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await checkLayout(page);
+  await button(page, "Change email").click();
+  await expect(page.locator("input[type=email]")).toHaveValue(
+    "otp@example.test",
+  );
 });

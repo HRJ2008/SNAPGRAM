@@ -144,10 +144,7 @@ export default function ChatList({
       {!db && (
         <div className="demo">
           <Monitor size={17} />
-          {t(
-            "Local demo · Only on this device",
-            "लोकल डेमो · सिर्फ़ इस डिवाइस पर",
-          )}
+          {t("Only on this device", "सिर्फ़ इस डिवाइस पर")}
         </div>
       )}
     </>

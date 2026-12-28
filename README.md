@@ -1,6 +1,6 @@
 # Snapgram
 
-A React + Vite messaging site with a responsive two-pane inbox, English and Hindi UI, keyboard navigation, and optional Supabase email authentication and direct messaging.
+A React + Vite messaging site with a responsive two-pane inbox, English and Hindi UI, keyboard navigation, and Supabase Google and email OTP authentication and direct messaging.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. No configuration is needed for the demo. To check the production build locally run
+Open the URL printed by Vite. Sign-in requires Supabase configuration. To check the production build locally run
 
 ```sh
 npm run build
@@ -20,24 +20,21 @@ npm start
 
 The Express server serves only `dist/` and listens on `PORT` (default 4173). Set `HOST=127.0.0.1` to restrict the preview to your computer. The default bind address is `0.0.0.0`.
 
-## Review the demo
-
-1. Use the welcome page to try Hindi, contrast, animation preferences and Help. Press Escape to go back from a dialog.
-2. Choose **Agree and continue**. Sample conversations illustrate the layout. New chat creates a local thread. Enter saves a message and Shift + Enter adds a line.
-3. Search the loaded list by title or last message, or search the loaded history in a chat. Try the unread filter and change the profile.
-4. **Settings → Exit demo** returns to the welcome page. **Settings → Reset local demo** replaces demo messages and the profile with fresh samples. Clearing browser site data removes all local settings, sessions and demo data.
-
-The demo uses browser local storage. Anyone using the same browser profile can view it. No accounts are created and messages never reach another person. Storage is limited, and draft text only lasts until refresh. Demo content never migrates to Supabase. Sample text retains the language used when the demo was created.
-
 ## Connect Supabase
 
 Use a separate, empty Supabase project for staging. This schema is independent of earlier applications in the repository history.
 
 1. In the Supabase SQL editor, run the five files in [supabase/migrations](supabase/migrations) once in numeric order. The first creates tables, triggers, and direct-chat functions. The second adds indexes. The third restricts grants and enables [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security). The fourth adds two tables to the existing [Realtime publication](https://supabase.com/docs/guides/realtime/postgres-changes). The fifth reserves Storage for later and creates no buckets. Complete the migrations before connecting clients.
-2. Enable [email/password authentication](https://supabase.com/docs/guides/auth/passwords), keep email confirmation enabled, and configure the site URL and permitted redirect URLs for the exact origins used in testing and production. The confirmation redirect uses the current origin. Configure your own email delivery provider before high-volume registration.
+2. Enable [Google](https://supabase.com/docs/guides/auth/social-login/auth-google) and [email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless). Include `{{ .Token }}` in both the Magic Link and Confirm signup email templates and set the OTP length to six digits. Add http://127.0.0.1:4173/ and your production origin to the redirect allowlist. Configure SMTP for delivery to users.
 3. Copy `.env.example` to `.env.local`. Supply your project URL in `VITE_SUPABASE_URL` and its **public publishable key** in `VITE_SUPABASE_PUBLISHABLE_KEY`. Never put database passwords, service-role keys or other secrets in a Vite variable. Vite embeds public variables at build time.
-4. Restart Vite or rebuild the production site. With both values configured, continuing opens sign-in or registration. A saved valid session opens the inbox. Missing configuration enables the labeled demo. A failed connected request shows an error.
+4. Restart Vite or rebuild the production site. With both values configured, continuing opens sign-in or registration. A saved valid session opens the inbox. Missing configuration blocks sign-in. A failed connected request shows an error.
 5. Use two separate browser profiles with real test users you control. Sign up, complete confirmation if prompted, and sign in. In **Profile**, copy the Snapgram ID. Share it privately and use **New chat** in the other session to enter the ID. Check both directions without refreshing, then reload to check history. Check that repeating New chat for the same pair reopens the existing thread. Test sign-out and reconnect.
+
+### Email OTP setup
+
+For an existing project, use the [Supabase dashboard](https://supabase.com/dashboard) or run the local setup script with a short-lived scoped personal access token. Grant only **Auth config** and **Project settings** with **Read and write** on the selected project. Keep SUPABASE_ACCESS_TOKEN in the local process environment or the ignored .env.local file. Never prefix it with VITE_ or add it to deployment settings.
+
+Run `node scripts/configure-email-otp.mjs` to inspect which fields differ. Adding `--apply` enables email sign-in, requires email confirmation, sets six digits, and replaces both confirmation and magic-link templates and subjects. This affects all clients of that project. It does not configure SMTP, send mail or change Google settings. Remove and revoke the token after setup.
 
 ### Data model and operational limits
 
@@ -65,4 +62,4 @@ npm run build
 
 With Chrome already installed, you can skip the Chromium download and set `$env:BROWSER_CHANNEL='chrome'` in PowerShell before running the browser suite.
 
-The database test executes the migrations in an ephemeral PGlite database with simulated Supabase roles, auth schema and publication. It checks member and outsider access, sender spoofing, duplicate chats, unread state and profile visibility. Unit tests cover merging and attachment limits. Playwright runs a separate local demo server on port 4187 with empty settings, checks the main flows and runs axe on the welcome and chat views. These tests do not exercise hosted email or WebSocket delivery.
+The database test executes the migrations in an ephemeral PGlite database with simulated Supabase roles, auth schema and publication. It checks member and outsider access, sender spoofing, duplicate chats, unread state and profile visibility. Unit tests cover merging and attachment limits. Playwright runs a separate local preview server on port 4187 with empty settings, uses isolated chat fixtures and checks sign-in and runs axe on the welcome and chat views. These tests do not exercise hosted Google OAuth or WebSocket delivery.

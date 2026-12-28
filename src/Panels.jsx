@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef } from "react";
 import {
   X,
   ArrowLeft,
@@ -54,7 +54,7 @@ export default function Panels({ stack, children, reset }) {
     profile: t("Profile", "प्रोफ़ाइल"),
     create: t("New chat", "नई चैट"),
     info: t("Chat details", "चैट की जानकारी"),
-    reset: t("Reset local demo", "लोकल डेमो रीसेट करें"),
+    reset: t("Reset chats", "चैट रीसेट करें"),
   };
   function row(name, Icon) {
     return (
@@ -164,14 +164,14 @@ export default function Panels({ stack, children, reset }) {
           <div className="stack">
             <p>
               {t(
-                "Language and accessibility preferences are stored in this browser. Anyone who uses this browser profile can see its local demo chats. Reset the demo from Settings to clear them.",
-                "भाषा और ऐक्सेसिबिलिटी इस ब्राउज़र में सेव होती हैं। इस ब्राउज़र प्रोफ़ाइल को इस्तेमाल करने वाले डेमो चैट देख सकते हैं। सेटिंग्स से डेमो रीसेट करें।",
+                "Language and accessibility preferences are stored in this browser.",
+                "भाषा और ऐक्सेसिबिलिटी इस ब्राउज़र में सेव होती हैं।",
               )}
             </p>
             <p>
               {t(
-                "In connected mode, Supabase processes your email, login, profile and messages. Chat partners can see your name, profile, ID and shared messages. The service operator can access stored content. Messages are not end-to-end encrypted.",
-                "कनेक्टेड मोड में Supabase आपके ईमेल, लॉगिन, प्रोफ़ाइल और मैसेज का उपयोग करता है। चैट के सदस्य नाम, प्रोफ़ाइल, आईडी और साझा मैसेज देख सकते हैं। सेवा संचालक सेव की गई सामग्री देख सकते हैं। मैसेज एंड-टू-एंड एन्क्रिप्टेड नहीं हैं।",
+                "Supabase processes your email, login, profile and messages. Chat partners can see your name, profile, ID and shared messages. The service operator can access stored content. Messages are not end-to-end encrypted.",
+                "Supabase आपके ईमेल, लॉगिन, प्रोफ़ाइल और मैसेज का उपयोग करता है। चैट के सदस्य नाम, प्रोफ़ाइल, आईडी और साझा मैसेज देख सकते हैं। सेवा संचालक सेव की गई सामग्री देख सकते हैं। मैसेज एंड-टू-एंड एन्क्रिप्टेड नहीं हैं।",
               )}
             </p>
           </div>
@@ -179,8 +179,8 @@ export default function Panels({ stack, children, reset }) {
         {page === "terms" && (
           <p>
             {t(
-              "Use Snapgram lawfully. Respect others’ privacy and only share content you have permission to send. Do not use the service for spam, harassment or impersonation. This preview may change or lose data. Keep a separate copy of anything important.",
-              "Snapgram का उपयोग कानून के अनुसार करें। दूसरों की प्राइवेसी का सम्मान करें। केवल अनुमति वाली सामग्री साझा करें। स्पैम, उत्पीड़न और किसी और के नाम का इस्तेमाल न करें। इस प्रीव्यू का डेटा बदल या मिट सकता है। ज़रूरी डेटा की अलग कॉपी रखें।",
+              "Use Snapgram lawfully. Respect others’ privacy and only share content you have permission to send. Do not use the service for spam, harassment or impersonation. Keep a separate copy of anything important.",
+              "Snapgram का उपयोग कानून के अनुसार करें। दूसरों की प्राइवेसी का सम्मान करें। केवल अनुमति वाली सामग्री साझा करें। स्पैम, उत्पीड़न और किसी और के नाम का इस्तेमाल न करें। ज़रूरी डेटा की अलग कॉपी रखें।",
             )}
           </p>
         )}
@@ -194,9 +194,7 @@ export default function Panels({ stack, children, reset }) {
             {!db && row("reset", Trash2)}
             <button className="row danger" onClick={leave}>
               <LogOut />
-              {db
-                ? t("Sign out", "साइन आउट")
-                : t("Exit demo", "डेमो से बाहर जाएँ")}
+              {db ? t("Sign out", "साइन आउट") : t("Exit", "बाहर जाएँ")}
             </button>
           </>
         )}
@@ -204,8 +202,8 @@ export default function Panels({ stack, children, reset }) {
           <div className="stack">
             <p>
               {t(
-                "Delete this browser’s demo conversations and profile and restore the samples? This cannot be undone.",
-                "इस ब्राउज़र की डेमो चैट और प्रोफ़ाइल मिटाकर उदाहरण वापस लाएँ? यह बदलाव वापस नहीं हो सकता।",
+                "Delete this browser’s conversations and profile and restore the samples? This cannot be undone.",
+                "इस ब्राउज़र की चैट और प्रोफ़ाइल मिटाकर उदाहरण वापस लाएँ? यह बदलाव वापस नहीं हो सकता।",
               )}
             </p>
             <button className="primary" onClick={reset}>

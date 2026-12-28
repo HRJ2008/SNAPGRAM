@@ -72,10 +72,7 @@ export function Profile({ profile, update }) {
       </label>
       {!db && (
         <p>
-          {t(
-            "Local demo profile · Saved in this browser only",
-            "लोकल डेमो प्रोफ़ाइल · केवल इस ब्राउज़र में सेव होगी",
-          )}
+          {t("Saved in this browser only", "केवल इस ब्राउज़र में सेव होगी")}
         </p>
       )}
       {notice && <span role="status">{notice}</span>}

@@ -4,9 +4,10 @@ import {
   CircleHelp,
   Globe,
   ChevronDown,
+  ArrowLeft,
   ArrowRight,
 } from "lucide-react";
-import { Context, Brand, read, save } from "./ui";
+import { Context, Brand, IconButton, read, save } from "./ui";
 import { db, partialConfig } from "./lib/supabase";
 import { useSession } from "./features/auth/AuthProvider";
 import AuthForm from "./features/auth/AuthForm";
@@ -49,10 +50,19 @@ export default function App() {
     setSettings(next);
     persist("settings", next);
   };
-  const enter = () => {
-    if (db) return setAuth(true);
-    persist("demoActive", true);
-    setUser({ id: "local" });
+  const enter = async (event) => {
+    const panel = event.currentTarget.closest(".intro");
+    if (
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      panel.animate
+    ) {
+      if (panel.getAnimations().length) return;
+      await panel.animate(
+        [{ opacity: 1 }, { opacity: 0, transform: "translateX(-12px)" }],
+        { duration: 250, easing: "ease-in" },
+      ).finished;
+    }
+    setAuth(true);
   };
   async function leave() {
     if (db) {
@@ -61,7 +71,7 @@ export default function App() {
         setError(error.message);
         return;
       }
-    } else persist("demoActive", false);
+    }
     setAuth(false);
     setUser(null);
     close();
@@ -102,7 +112,16 @@ export default function App() {
       ) : (
         <div className="welcome">
           <header className="mast">
-            <Brand />
+            <div className="inline">
+              {auth && (
+                <IconButton
+                  icon={ArrowLeft}
+                  label={t("Back", "वापस")}
+                  onClick={() => setAuth(false)}
+                />
+              )}
+              <Brand />
+            </div>
             <nav>
               <button
                 onClick={() => open("access")}
@@ -121,57 +140,50 @@ export default function App() {
             </nav>
           </header>
           <main className="hero">
-            <section className="intro">
-              {auth ? (
-                <AuthForm back={() => setAuth(false)} />
-              ) : (
-                <>
-                  <h1>
-                    {hi ? (
-                      <>
-                        <em>Snapgram</em> में आपका स्वागत है
-                      </>
-                    ) : (
-                      <>
-                        Welcome to <em>Snapgram</em>
-                      </>
-                    )}
-                  </h1>
-                  <p className="consent">
-                    {t("Read our ", "हमारी ")}
-                    <button onClick={() => open("privacy")}>
-                      {t("Privacy Policy", "प्राइवेसी पॉलिसी")}
-                    </button>
-                    {db
-                      ? t(
-                          ". By continuing, you accept our ",
-                          " पढ़ें। आगे बढ़कर आप हमारी ",
-                        )
-                      : t(
-                          ". By trying the local demo, you accept our ",
-                          " पढ़ें। लोकल डेमो आज़माकर आप हमारी ",
-                        )}
-                    <button onClick={() => open("terms")}>
-                      {t("Terms of Service", "सेवा की शर्तें")}
-                    </button>
-                    {t(".", " स्वीकार करते हैं।")}
-                  </p>
-                  <button
-                    className="language"
-                    aria-haspopup="dialog"
-                    onClick={() => open("language")}
-                  >
-                    <Globe size={19} />
-                    {t("English", "हिन्दी")}
-                    <ChevronDown size={17} />
+            {auth ? (
+              <AuthForm />
+            ) : (
+              <section className="intro">
+                <h1>
+                  {hi ? (
+                    <>
+                      <em>Snapgram</em> में आपका स्वागत है
+                    </>
+                  ) : (
+                    <>
+                      Welcome to <em>Snapgram</em>
+                    </>
+                  )}
+                </h1>
+                <p className="consent">
+                  {t("Read our ", "हमारी ")}
+                  <button onClick={() => open("privacy")}>
+                    {t("Privacy Policy", "प्राइवेसी पॉलिसी")}
                   </button>
-                  <button className="primary start" onClick={enter}>
-                    {t("Agree and continue", "स्वीकार करें और आगे बढ़ें")}
-                    <ArrowRight size={21} />
+                  {t(
+                    ". By continuing, you accept our ",
+                    " पढ़ें। आगे बढ़कर आप हमारी ",
+                  )}
+                  <button onClick={() => open("terms")}>
+                    {t("Terms of Service", "सेवा की शर्तें")}
                   </button>
-                </>
-              )}
-            </section>
+                  {t(".", " स्वीकार करते हैं।")}
+                </p>
+                <button
+                  className="language"
+                  aria-haspopup="dialog"
+                  onClick={() => open("language")}
+                >
+                  <Globe size={19} />
+                  {t("English", "हिन्दी")}
+                  <ChevronDown size={17} />
+                </button>
+                <button className="primary start" onClick={enter}>
+                  {t("Agree and continue", "स्वीकार करें और आगे बढ़ें")}
+                  <ArrowRight size={21} />
+                </button>
+              </section>
+            )}
             <img
               src="/world.svg"
               className="world"

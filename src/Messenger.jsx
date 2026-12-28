@@ -249,10 +249,7 @@ export default function Messenger({ stack }) {
               </>
             ) : (
               <p>
-                {t(
-                  "Local demo conversation. No messages leave this browser.",
-                  "लोकल डेमो चैट। मैसेज इस ब्राउज़र से बाहर नहीं जाते।",
-                )}
+                {t("Messages stay in this browser.", "मैसेज इस ब्राउज़र में रहते हैं।")}
               </p>
             )}
           </div>

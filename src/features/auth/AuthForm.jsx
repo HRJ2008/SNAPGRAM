@@ -1,87 +1,237 @@
-import { useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { authenticate } from "./auth";
+import { useEffect, useState } from "react";
+import { Mail } from "lucide-react";
+import "./auth.css";
+import { signInWithGoogle, requestEmailCode, verifyEmailCode } from "./auth";
 import { useApp } from "../../ui";
+import { db, googleEnabled } from "../../lib/supabase";
 
-export default function AuthForm({ back }) {
+export default function AuthForm() {
   const { t } = useApp();
-  const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  async function submit(e) {
-    e.preventDefault();
-    const { email, password, display } = Object.fromEntries(
-      new FormData(e.currentTarget),
-    );
-    if (signup && !display.trim())
-      return setNotice(t("Enter your name.", "अपना नाम दर्ज करें।"));
-    setBusy(true);
+  const [email, setEmail] = useState("");
+
+  const [verifying, setVerifying] = useState(false);
+  const [digits, setDigits] = useState(Array(6).fill(""));
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+  const unavailable = t(
+    "Sign-in isn’t configured yet.",
+    "साइन इन का सेटअप अभी पूरा नहीं हुआ है।",
+  );
+
+  async function run(action) {
+    if (busy) return;
     setNotice("");
+    setBusy(action);
     try {
-      const data = await authenticate({ email, password, display }, signup);
-      if (!data.session) {
-        setSignup(false);
+      if (!db) {
         setNotice(
-          t(
-            "Check your inbox for a confirmation link, then sign in.",
-            "ईमेल में पुष्टि लिंक देखें, फिर साइन इन करें।",
-          ),
+          action === "send"
+            ? t(
+                "Email sign-in isn’t configured. No code was sent.",
+                "ईमेल साइन इन का सेटअप पूरा नहीं हुआ है। कोड नहीं भेजा गया।",
+              )
+            : unavailable,
         );
+        return;
       }
-    } catch (err) {
-      setNotice(err.message);
+      if (action === "google") {
+        if (!(await googleEnabled())) {
+          setNotice(
+            t(
+              "Google sign-in is unavailable. Please use email.",
+              "Google साइन इन उपलब्ध नहीं है। ईमेल का इस्तेमाल करें।",
+            ),
+          );
+          return;
+        }
+        await signInWithGoogle();
+      } else if (action === "send") {
+        await requestEmailCode(email.trim());
+        setDigits(Array(6).fill(""));
+        setCooldown(60);
+        setVerifying(true);
+      } else {
+        await verifyEmailCode(email.trim(), digits.join(""));
+      }
+    } catch (error) {
+      setNotice(error.message || unavailable);
     } finally {
       setBusy(false);
     }
   }
-  const title = signup
-    ? t("Create account", "खाता बनाएँ")
-    : t("Sign in", "साइन इन करें");
+
+  function fillDigits(input, index, value) {
+    const numbers = value.replace(/\D/g, "").slice(0, 6);
+    if (value && !numbers) return;
+    const start = numbers.length === 6 ? 0 : index;
+    const next = [...digits];
+    if (!numbers) next[index] = "";
+    else {
+      for (let i = 0; i < numbers.length && start + i < 6; i++)
+        next[start + i] = numbers[i];
+    }
+    setDigits(next);
+    if (db) setNotice("");
+    input.parentElement.children[Math.min(start + numbers.length, 5)].focus();
+  }
+
   return (
-    <form className="stack auth" onSubmit={submit}>
-      <button type="button" className="link inline" onClick={back}>
-        <ArrowLeft size={17} />
-        {t("Back", "वापस")}
-      </button>
-      <h1>{title}</h1>
-      {signup && (
-        <label>
-          {t("Display name", "नाम")}
-          <input name="display" autoComplete="name" required maxLength={60} />
-        </label>
-      )}
-      <label>
-        {t("Email", "ईमेल")}
-        <input type="email" name="email" autoComplete="email" required />
-      </label>
-      <label>
-        {t("Password", "पासवर्ड")}
-        <input
-          name="password"
-          type="password"
-          autoComplete={signup ? "new-password" : "current-password"}
-          required
-          minLength={signup ? 8 : 1}
-        />
-      </label>
-      {notice && <p role="status">{notice}</p>}
-      <button className="primary" disabled={busy}>
-        {title}
-        <ArrowRight size={20} />
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        className="link"
-        onClick={() => {
-          setSignup(!signup);
-          setNotice("");
-        }}
-      >
-        {signup
-          ? t("Already registered? Sign in", "पहले से खाता है? साइन इन करें")
-          : t("Create a new account", "नया खाता बनाएँ")}
-      </button>
-    </form>
+    <section className="intro signin">
+      <div className="signin-body">
+        <h1>{t("Welcome to Snapgram", "Snapgram में आपका स्वागत है")}</h1>
+        <p>{t("Sign in to start chatting.", "चैट शुरू करने के लिए साइन इन करें।")}</p>
+        <button
+          type="button"
+          className="secondary google-button"
+          disabled={!!busy}
+          onClick={() => run("google")}
+        >
+          <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.5 12.27c0-.79-.07-1.55-.2-2.27H12v4.51h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.17 3.57-8.86Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.96-1.07 7.93-2.87l-3.87-3a7.25 7.25 0 0 1-10.84-3.8H1.23v3.09A12 12 0 0 0 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.22 14.33a7.3 7.3 0 0 1 0-4.66V6.58H1.23a12 12 0 0 0 0 10.84Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.42-3.4A11.5 11.5 0 0 0 12 0 12 12 0 0 0 1.23 6.58l3.99 3.09A7.2 7.2 0 0 1 12 4.75Z"
+            />
+          </svg>
+          {busy === "google"
+            ? t("Connecting...", "कनेक्ट हो रहा है...")
+            : t("Continue with Google", "Google से आगे बढ़ें")}
+        </button>
+
+        <div className="signin-divider">{t("or", "या")}</div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            run(verifying ? "verify" : "send");
+          }}
+        >
+          <h2>
+            {verifying
+              ? t("Enter your code", "कोड डालें")
+              : t("Enter your email", "अपना ईमेल डालें")}
+          </h2>
+          {verifying ? (
+            <>
+              <p className="otp-email">{email}</p>
+              <div
+                className="otp-boxes"
+                role="group"
+                aria-label={t("Verification code", "वेरिफ़िकेशन कोड")}
+              >
+                {digits.map((digit, index) => (
+                  <input
+                    key={index}
+                    aria-label={t("Digit ", "अंक ") + (index + 1)}
+                    autoFocus={index === 0}
+                    autoComplete={index === 0 ? "one-time-code" : "off"}
+                    inputMode="numeric"
+                    pattern="[0-9]"
+                    required
+                    value={digit}
+                    readOnly={!!busy}
+                    onFocus={(e) => e.target.select()}
+                    onClick={(e) => e.target.select()}
+                    onChange={(e) =>
+                      fillDigits(e.target, index, e.target.value)
+                    }
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      fillDigits(
+                        e.target,
+                        index,
+                        e.clipboardData.getData("text"),
+                      );
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Backspace" && !digit && index > 0) {
+                        e.preventDefault();
+                        fillDigits(e.target, index - 1, "");
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                {t(
+                  "We’ll send a verification code to your email.",
+                  "हम आपके ईमेल पर एक वेरिफ़िकेशन कोड भेजेंगे।",
+                )}
+              </p>
+              <div className="signin-field">
+                <Mail size={21} />
+                <input
+                  required
+                  type="email"
+                  readOnly={!!busy}
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  aria-label={t("Email address", "ईमेल पता")}
+                  placeholder={t("Email address", "ईमेल पता")}
+                />
+              </div>
+            </>
+          )}
+          <button
+            className="primary signin-submit"
+            disabled={!!busy || (verifying && (!db || digits.includes("")))}
+          >
+            {busy === "send"
+              ? t("Sending…", "भेज रहे हैं…")
+              : busy === "verify"
+                ? t("Verifying…", "जाँच रहे हैं…")
+                : verifying
+                  ? t("Verify OTP", "OTP जाँचें")
+                  : t("Send OTP", "OTP भेजें")}
+          </button>
+          {verifying && (
+            <div className="otp-actions">
+              <button
+                type="button"
+                className="link"
+                disabled={!!busy || cooldown > 0}
+                onClick={() => run("send")}
+              >
+                {t("Resend OTP", "OTP दोबारा भेजें")}
+                {cooldown > 0 && ` (${cooldown}s)`}
+              </button>
+              <button
+                className="link"
+                disabled={!!busy}
+                type="button"
+                onClick={() => {
+                  setVerifying(false);
+                  setDigits(Array(6).fill(""));
+                  setNotice("");
+                }}
+              >
+                {t("Change email", "ईमेल बदलें")}
+              </button>
+            </div>
+          )}
+        </form>
+        {notice && <p role="alert">{notice}</p>}
+      </div>
+    </section>
   );
 }
