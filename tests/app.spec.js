@@ -184,36 +184,123 @@ test("both sign-in methods require a provider and ignore old local sessions", as
   await expect(page.locator(".messenger")).toHaveCount(0);
 });
 
-test("email OTP supports six digits, paste, rejection and changing address", async ({
-  page,
-}) => {
-  await page.route("**/src/lib/supabase.js*", async (route) =>
+// Use the real Auth client with a synthetic project. No hosted email is sent.
+async function openOtpForm(page, { rateLimited = false } = {}) {
+  const requests = [];
+  await page.route("**/src/lib/supabase-config.js*", (route) =>
     route.fulfill({
       contentType: "application/javascript",
-      body: "export const db={auth:{onAuthStateChange(cb){cb('INITIAL_SESSION',null);return {data:{subscription:{unsubscribe(){}}}}},signInWithOtp:async({email})=>{if(email!=='otp@example.test')throw Error('Wrong email')},verifyOtp:async({type,email,token})=>{throw Error(type==='email'&&email==='otp@example.test'&&token==='012345'?'Invalid code':'Wrong payload')}}};export const query=p=>p,partialConfig=false,googleEnabled=async()=>false;",
+      body: 'export const publicConfig = () => ({url:"https://snapgram.test",key:"test-only"});',
     }),
   );
+  await page.routeWebSocket("wss://snapgram.test/**", () => {});
+  await page.route("https://snapgram.test/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path === "/auth/v1/otp") {
+      const { email, create_user } = req.postDataJSON();
+      requests.push({ email, create_user });
+      return rateLimited
+        ? route.fulfill({ status: 429, json: { message: "rate limited" } })
+        : route.fulfill({ json: {} });
+    }
+    if (path === "/auth/v1/verify") {
+      const { email, token, type } = req.postDataJSON();
+      if (
+        email !== "otp@example.test" ||
+        type !== "email" ||
+        token !== "012345"
+      )
+        return route.fulfill({
+          status: 403,
+          json: { error_code: "otp_expired", message: "Invalid code" },
+        });
+      return route.fulfill({
+        json: {
+          user: { id: "test-user", email },
+          access_token: "test-session",
+          refresh_token: "test-refresh",
+          token_type: "bearer",
+          expires_in: 3600,
+        },
+      });
+    }
+    if (path === "/rest/v1/profiles")
+      return route.fulfill({
+        json: { id: "test-user", display_name: "Tester" },
+      });
+    if (path === "/rest/v1/chat_members") return route.fulfill({ json: [] });
+    return route.abort();
+  });
   await page.reload();
   await page.locator(".start").click();
   await page.locator("input[type=email]").fill("otp@example.test");
   await button(page, "Send OTP").click();
+  return requests;
+}
+
+test("OTP sends a signup-capable request, rejects wrong codes and verifies leading zeroes", async ({
+  page,
+}) => {
+  const requests = await openOtpForm(page);
   const boxes = page.locator(".otp-boxes input");
   await expect(boxes).toHaveCount(6);
+  expect(requests).toEqual([{ email: "otp@example.test", create_user: true }]);
   await expect(boxes.first()).toBeFocused();
   await page.keyboard.type("01");
   await page.keyboard.press("Backspace");
   await expect(boxes.nth(1)).toBeFocused();
   await expect(button(page, "Verify OTP")).toBeDisabled();
-  await boxes.first().fill("012345");
-  await expect(boxes.last()).toHaveValue("5");
+  await boxes.first().fill("999999");
   await button(page, "Verify OTP").click();
-  await expect(page.getByRole("alert")).toHaveText("Invalid code");
+  await expect(page.getByRole("alert")).toContainText("Invalid or expired");
   await expect(page.locator(".messenger")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Resend OTP/ })).toBeDisabled();
   await page.setViewportSize({ width: 320, height: 640 });
   await checkLayout(page);
+  await boxes.first().evaluate((input) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text", "012 345");
+    input.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(boxes.last()).toHaveValue("5");
+  await button(page, "Verify OTP").click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".messenger")).toBeVisible();
+  await expect(page.locator(".welcome-chat h2")).toHaveText("Your conversations");
+  await expect(
+    page.locator(".welcome-chat").getByRole("button", { name: "New chat" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".messenger")).toBeVisible();
+  await expect(page.locator(".welcome-chat")).toBeVisible();
+});
+
+test("OTP resend resets digits and users can change email", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const requests = await openOtpForm(page);
+  const first = page.locator(".otp-boxes input").first();
+  await first.fill("123456");
+  await page.clock.fastForward(61000);
+  await page.getByRole("button", { name: /Resend OTP/ }).click();
+  await expect(first).toHaveValue("");
+  expect(requests).toHaveLength(2);
   await button(page, "Change email").click();
   await expect(page.locator("input[type=email]")).toHaveValue(
     "otp@example.test",
   );
+});
+
+test("rate-limited OTP stays on the email step", async ({ page }) => {
+  await openOtpForm(page, { rateLimited: true });
+  await expect(page.getByRole("alert")).toContainText("Too many attempts");
+  await expect(page.locator(".otp-boxes")).toHaveCount(0);
 });

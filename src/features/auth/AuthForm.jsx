@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import "./auth.css";
 import { signInWithGoogle, requestEmailCode, verifyEmailCode } from "./auth";
@@ -14,9 +14,15 @@ export default function AuthForm() {
   const [verifying, setVerifying] = useState(false);
   const [digits, setDigits] = useState(Array(6).fill(""));
   const [cooldown, setCooldown] = useState(0);
+  const resendAt = useRef(0);
+  const firstDigit = useRef(null);
   useEffect(() => {
     if (!cooldown) return;
-    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    const timer = setTimeout(() => {
+      setCooldown(
+        Math.max(0, Math.ceil((resendAt.current - Date.now()) / 1000)),
+      );
+    }, 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
   const unavailable = t(
@@ -52,15 +58,49 @@ export default function AuthForm() {
         }
         await signInWithGoogle();
       } else if (action === "send") {
-        await requestEmailCode(email.trim());
+        const address = email.trim();
+        await requestEmailCode(address);
+        setEmail(address);
         setDigits(Array(6).fill(""));
+        resendAt.current = Date.now() + 60_000;
         setCooldown(60);
         setVerifying(true);
+        firstDigit.current?.focus();
       } else {
         await verifyEmailCode(email.trim(), digits.join(""));
       }
     } catch (error) {
-      setNotice(error.message || unavailable);
+      // Never show raw provider errors, which can include request details.
+      if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+        setNotice(
+          t(
+            "Too many attempts. Please wait and try again.",
+            "कुछ देर रुककर दोबारा कोशिश करें।",
+          ),
+        );
+      } else if (action === "verify" && error.code === "otp_expired") {
+        setNotice(
+          t(
+            "Invalid or expired code. Check the latest email or request a new code.",
+            "कोड गलत है या उसकी समय सीमा खत्म हो गई है। नया कोड माँगें।",
+          ),
+        );
+        firstDigit.current?.focus();
+      } else if (action === "send") {
+        setNotice(
+          t(
+            "Couldn’t send a code. Check the email address and try again.",
+            "कोड नहीं भेज पाए। ईमेल पता जाँचकर फिर कोशिश करें।",
+          ),
+        );
+      } else {
+        setNotice(
+          t(
+            "Sign-in failed. Please try again.",
+            "साइन इन नहीं हुआ। फिर कोशिश करें।",
+          ),
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -129,7 +169,14 @@ export default function AuthForm() {
           </h2>
           {verifying ? (
             <>
-              <p className="otp-email">{email}</p>
+              <p className="otp-email" role="status">
+                {t(
+                  "Enter the 6-digit code sent to ",
+                  "इस ईमेल पर भेजा गया 6 अंकों का कोड डालें — ",
+                )}
+                <bdi>{email}</bdi>
+                {t(". It expires in 10 minutes.", "। यह 10 मिनट तक मान्य है।")}
+              </p>
               <div
                 className="otp-boxes"
                 role="group"
@@ -138,6 +185,7 @@ export default function AuthForm() {
                 {digits.map((digit, index) => (
                   <input
                     key={index}
+                    ref={index === 0 ? firstDigit : undefined}
                     aria-label={t("Digit ", "अंक ") + (index + 1)}
                     autoFocus={index === 0}
                     autoComplete={index === 0 ? "one-time-code" : "off"}

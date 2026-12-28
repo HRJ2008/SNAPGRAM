@@ -8,7 +8,8 @@ export default defineConfig({
     reducedMotion: "reduce",
   },
   webServer: {
-    command: "npm run dev -- --host 127.0.0.1 --port 4187 --strictPort",
+    command:
+      "npm run dev -- --host 127.0.0.1 --port 4187 --strictPort --bypass-lock",
     url: "http://127.0.0.1:4187",
     env: {
       VITE_SUPABASE_URL: " ",

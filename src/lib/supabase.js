@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-const url = import.meta.env?.VITE_SUPABASE_URL?.trim();
-const key = import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+import { publicConfig } from "./supabase-config.js";
+const { url, key } = publicConfig({
+  VITE_SUPABASE_URL: import.meta.env?.VITE_SUPABASE_URL,
+  VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY,
+});
 function connect() {
   if (!url || !key) return null;
   try {
@@ -10,7 +13,7 @@ function connect() {
   }
 }
 export const db = connect();
-export const partialConfig = Boolean(url || key) && !db;
+export const partialConfig = !db;
 export async function googleEnabled() {
   const response = await fetch(new URL("/auth/v1/settings", url), {
     headers: { apikey: key },

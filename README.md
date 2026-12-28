@@ -25,16 +25,28 @@ The Express server serves only `dist/` and listens on `PORT` (default 4173). Set
 Use a separate, empty Supabase project for staging. This schema is independent of earlier applications in the repository history.
 
 1. In the Supabase SQL editor, run the five files in [supabase/migrations](supabase/migrations) once in numeric order. The first creates tables, triggers, and direct-chat functions. The second adds indexes. The third restricts grants and enables [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security). The fourth adds two tables to the existing [Realtime publication](https://supabase.com/docs/guides/realtime/postgres-changes). The fifth reserves Storage for later and creates no buckets. Complete the migrations before connecting clients.
-2. Enable [Google](https://supabase.com/docs/guides/auth/social-login/auth-google) and [email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless). Include `{{ .Token }}` in both the Magic Link and Confirm signup email templates and set the OTP length to six digits. Add http://127.0.0.1:4173/ and your production origin to the redirect allowlist. Configure SMTP for delivery to users.
+2. Follow the email OTP setup below. Configure [Google](https://supabase.com/docs/guides/auth/social-login/auth-google) separately if needed.
 3. Copy `.env.example` to `.env.local`. Supply your project URL in `VITE_SUPABASE_URL` and its **public publishable key** in `VITE_SUPABASE_PUBLISHABLE_KEY`. Never put database passwords, service-role keys or other secrets in a Vite variable. Vite embeds public variables at build time.
 4. Restart Vite or rebuild the production site. With both values configured, continuing opens sign-in or registration. A saved valid session opens the inbox. Missing configuration blocks sign-in. A failed connected request shows an error.
 5. Use two separate browser profiles with real test users you control. Sign up, complete confirmation if prompted, and sign in. In **Profile**, copy the Snapgram ID. Share it privately and use **New chat** in the other session to enter the ID. Check both directions without refreshing, then reload to check history. Check that repeating New chat for the same pair reopens the existing thread. Test sign-out and reconnect.
 
 ### Email OTP setup
 
-For an existing project, use the [Supabase dashboard](https://supabase.com/dashboard) or run the local setup script with a short-lived scoped personal access token. Grant only **Auth config** and **Project settings** with **Read and write** on the selected project. Keep SUPABASE_ACCESS_TOKEN in the local process environment or the ignored .env.local file. Never prefix it with VITE_ or add it to deployment settings.
+Snapgram uses Supabase Auth for both new accounts and returning users. Supabase sends mail through the SMTP provider saved in the dashboard. Keep the Gmail app password and SMTP settings there.
 
-Run `node scripts/configure-email-otp.mjs` to inspect which fields differ. Adding `--apply` enables email sign-in, requires email confirmation, sets six digits, and replaces both confirmation and magic-link templates and subjects. This affects all clients of that project. It does not configure SMTP, send mail or change Google settings. Remove and revoke the token after setup.
+1. In **Authentication → Sign In / Providers**, enable Email, new user signups and email confirmation. Set the OTP length to 6 and expiration to 600 seconds.
+2. In **Authentication → Emails → Templates**, open **Confirm signup** for new or unconfirmed users. Set the subject to "Your Snapgram verification code". Save the HTML below. Ensure **Magic Link** also contains the token for returning users. Keep an existing working code template. See [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless).
+
+   ```html
+   <h2>Snapgram</h2>
+   <p>Your sign-in code is <strong>{{ .Token }}</strong>.</p>
+   <p>It expires in 10 minutes. Never share this code.</p>
+   ```
+
+3. In **Authentication → URL Configuration**, set Site URL to the live HTTPS origin. Allow the live origin and local development URL for OAuth redirects. Code entry happens in the app.
+4. After deployment, test a new address and a confirmed address you control. Verify the code, reload to check session persistence and sign out. Check the configured SMTP quota and Auth rate limits before scaling up.
+
+For an optional read-only check, an authorized administrator with `SUPABASE_ACCESS_TOKEN` set locally can run `node scripts/configure-email-otp.mjs`. It lists pending field names and exits nonzero if settings differ. Only `--apply` writes changes. It enables email sign-in and confirmation, configures six digits and ten minutes, and updates the template and subject for each missing token. It leaves working token templates, SMTP and Google settings intact. Never put a management token in a VITE_ variable or Render.
 
 ### Data model and operational limits
 
@@ -47,9 +59,11 @@ Run `node scripts/configure-email-otp.mjs` to inspect which fields differ. Addin
 
 ## Render
 
-For a [Render web service](https://render.com/docs/web-services), select Node, use the repository root and choose a free instance if available. Set the Node version to 24. Set build command `npm ci --include=dev && npm run build` and start command `npm start`. Supply the public Vite variables before building, leave HOST unset, and use `/` for the health check. Render supplies PORT. Add the final site origin to Supabase Auth before testing sign-up.
+1. In [Render](https://dashboard.render.com), open the Snapgram service on branch `main`. Go to **Environment → Environment Variables**. Set `VITE_SUPABASE_URL` to the project's HTTPS origin and `VITE_SUPABASE_PUBLISHABLE_KEY` to the publishable browser key from the same project. Use the exact names, without quotes or trailing paths. Keep local .env files out of Git.
+2. Under **Settings → Build & Deploy**, use Node 24 and build command `npm ci --include=dev && npm run build`. For a web service, start with `npm start` and leave HOST and PORT to Render. For a static site, publish `dist`.
+3. Choose **Save, rebuild, and deploy** when changing environment variables. [Vite embeds public settings at build time](https://vite.dev/guide/env-and-mode). Restarting an existing build keeps its old settings. Check the deployed commit in Render Events.
 
-For a static host, use the same build command and publish `dist/`. No server-side key or custom API server is required. Rebuild after changing public configuration.
+The "Email sign-in isn’t configured" message means the browser has no Supabase client. No OTP request has been made at that point. Check public build settings first. If Supabase accepts the request but sends a link, check both templates.
 
 ## Verification
 
@@ -62,4 +76,4 @@ npm run build
 
 With Chrome already installed, you can skip the Chromium download and set `$env:BROWSER_CHANNEL='chrome'` in PowerShell before running the browser suite.
 
-The database test executes the migrations in an ephemeral PGlite database with simulated Supabase roles, auth schema and publication. It checks member and outsider access, sender spoofing, duplicate chats, unread state and profile visibility. Unit tests cover merging and attachment limits. Playwright runs a separate local preview server on port 4187 with empty settings, uses isolated chat fixtures and checks sign-in and runs axe on the welcome and chat views. These tests do not exercise hosted Google OAuth or WebSocket delivery.
+The database test executes the migrations in an ephemeral PGlite database with simulated Supabase roles, auth schema and publication. It checks member and outsider access, sender spoofing, duplicate chats, unread state and profile visibility. Unit tests cover merging and attachment limits. Playwright runs a separate local preview server on port 4187 with empty settings, uses isolated chat fixtures and checks the real Auth SDK against simulated endpoints and runs axe on the welcome and chat views. These tests do not exercise hosted Google OAuth or WebSocket delivery.

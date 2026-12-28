@@ -11,8 +11,13 @@ export function signInWithGoogle() {
 }
 
 export function requestEmailCode(email) {
-  return query(db.auth.signInWithOtp({ email }));
+  return query(
+    db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }),
+  );
 }
-export function verifyEmailCode(email, token) {
-  return query(db.auth.verifyOtp({ email, token, type: "email" }));
+export async function verifyEmailCode(email, token) {
+  const data = await query(db.auth.verifyOtp({ email, token, type: "email" }));
+  if (!data?.session?.user) throw new Error("Missing Supabase session");
+  // The existing onAuthStateChange subscription opens the inbox.
+  return data.session;
 }
