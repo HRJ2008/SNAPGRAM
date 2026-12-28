@@ -305,8 +305,8 @@ footer {
   gap: 16px;
   border-top: 1px solid var(--line);
 }
-footer .inline {
-  gap: 8px;
+footer span:last-child {
+  margin-left: auto;
 }
 :lang(hi) :is(h1, h2, h3) {
   line-height: 1.34;
@@ -921,7 +921,7 @@ time {
     padding: 18px 0;
   }
   footer span:last-child {
-    display: none;
+    margin-left: 0;
   }
   .auth {
     width: 100%;

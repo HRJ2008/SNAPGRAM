@@ -5,7 +5,6 @@ import {
   Globe,
   ChevronDown,
   ArrowRight,
-  Monitor,
 } from "lucide-react";
 import { Context, Brand, read, save } from "./ui";
 import { db, partialConfig } from "./lib/supabase";
@@ -143,14 +142,19 @@ export default function App() {
                     <button onClick={() => open("privacy")}>
                       {t("Privacy Policy", "प्राइवेसी पॉलिसी")}
                     </button>
-                    {t(
-                      ". Select “Agree and continue” to accept our ",
-                      " पढ़ें। हमारी ",
-                    )}
+                    {db
+                      ? t(
+                          ". By continuing, you accept our ",
+                          " पढ़ें। आगे बढ़कर आप हमारी ",
+                        )
+                      : t(
+                          ". By trying the local demo, you accept our ",
+                          " पढ़ें। लोकल डेमो आज़माकर आप हमारी ",
+                        )}
                     <button onClick={() => open("terms")}>
                       {t("Terms of Service", "सेवा की शर्तें")}
                     </button>
-                    {t(".", " स्वीकार करने के लिए “स्वीकार करें और आगे बढ़ें” चुनें।")}
+                    {t(".", " स्वीकार करते हैं।")}
                   </p>
                   <button
                     className="language"
@@ -176,18 +180,7 @@ export default function App() {
             />
           </main>
           <footer>
-            {!db ? (
-              <span className="inline">
-                <Monitor size={17} />
-                {partialConfig ? t("Incomplete setup · ", "अधूरा सेटअप · ") : ""}
-                {t(
-                  "Local demo · Messages stay on this device",
-                  "लोकल डेमो · मैसेज इस डिवाइस पर ही रहेंगे",
-                )}
-              </span>
-            ) : (
-              <span />
-            )}
+            {partialConfig && <span>{t("Incomplete setup", "अधूरा सेटअप")}</span>}
             <span>© 2026 Snapgram</span>
           </footer>
         </div>
