@@ -43,7 +43,11 @@ Snapgram uses Supabase Auth for both new accounts and returning users. Supabase 
    <p>It expires in 10 minutes. Never share this code.</p>
    ```
 
-3. In **Authentication → URL Configuration**, set Site URL to the live HTTPS origin. Allow the live origin and local development URL for OAuth redirects. Code entry happens in the app.
+3. In **Authentication → URL Configuration**, set Site URL to `https://snapgram-7n74.onrender.com`. Add these exact entries under **Redirect URLs**:
+   - `https://snapgram-7n74.onrender.com`
+   - `http://localhost:5173` (Vite's default local development origin)
+
+   The app sends its current `window.location.origin` as the OAuth `redirectTo`, so local and production sign-ins return to the site that started them. Supabase uses Site URL as a fallback if the requested redirect is not on the allowlist; a Site URL of `http://localhost:3000` can therefore send production users back to localhost. If you use another local host or port, add that exact origin too. Do not use wildcards for these entries.
 4. After deployment, test a new address and a confirmed address you control. Verify the code, reload to check session persistence and sign out. Check the configured SMTP quota and Auth rate limits before scaling up.
 
 For an optional read-only check, an authorized administrator with `SUPABASE_ACCESS_TOKEN` set locally can run `node scripts/configure-email-otp.mjs`. It lists pending field names and exits nonzero if settings differ. Only `--apply` writes changes. It enables email sign-in and confirmation, configures six digits and ten minutes, and updates the template and subject for each missing token. It leaves working token templates, SMTP and Google settings intact. Never put a management token in a VITE_ variable or Render.

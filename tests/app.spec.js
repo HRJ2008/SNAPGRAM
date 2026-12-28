@@ -184,6 +184,62 @@ test("both sign-in methods require a provider and ignore old local sessions", as
   await expect(page.locator(".messenger")).toHaveCount(0);
 });
 
+test("Google OAuth returns to this origin and restores the session", async ({
+  page,
+}) => {
+  let redirectTo;
+  let restoredUser = false;
+  await page.route("**/src/lib/supabase-config.js*", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: 'export const publicConfig = () => ({url:"https://snapgram.test",key:"test-only"});',
+    }),
+  );
+  await page.routeWebSocket("wss://snapgram.test/**", () => {});
+  await page.route("https://snapgram.test/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/auth/v1/settings")
+      return route.fulfill({ json: { external: { google: true } } });
+    if (url.pathname === "/auth/v1/authorize") {
+      redirectTo = url.searchParams.get("redirect_to");
+      const callback = new URL("/", page.url());
+      callback.hash =
+        "access_token=mock-access-token&expires_in=3600&refresh_token=mock-refresh-token&token_type=bearer";
+      return route.fulfill({
+        status: 302,
+        headers: { location: callback.toString() },
+      });
+    }
+    if (url.pathname === "/auth/v1/user") {
+      restoredUser = true;
+      return route.fulfill({
+        json: {
+          id: "google-user",
+          email: "google@example.test",
+          app_metadata: { provider: "google", providers: ["google"] },
+          user_metadata: { full_name: "Google User" },
+        },
+      });
+    }
+    if (url.pathname === "/rest/v1/profiles")
+      return route.fulfill({
+        json: { id: "google-user", display_name: "Google User" },
+      });
+    if (url.pathname === "/rest/v1/chat_members")
+      return route.fulfill({ json: [] });
+    return route.abort();
+  });
+
+  await page.reload();
+  await page.locator(".start").click();
+  await page.locator(".google-button").click();
+  await expect(page.locator(".welcome-chat")).toBeVisible();
+  expect(redirectTo).toBe(new URL(page.url()).origin);
+  expect(restoredUser).toBe(true);
+  expect(new URL(page.url()).hash).toBe("");
+});
+
 // Use the real Auth client with a synthetic project. No hosted email is sent.
 async function openOtpForm(page, { rateLimited = false } = {}) {
   const requests = [];
