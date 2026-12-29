@@ -1,7 +1,7 @@
 import { db, query } from "../../lib/supabase.js";
 export const pageSize = 40;
 const fields =
-  "chat_id, activity, unread, peer:profiles!peer_id(id,display_name,about), last:messages!last_message_id(id,body,created_at,sender_id)";
+  "chat_id, activity, unread, peer:profiles!peer_id(snapgram_id,display_name,about), last:messages!last_message_id(id,body,created_at,sender_id)";
 export function inbox(before, chatId) {
   let req = db
     .from("chat_members")

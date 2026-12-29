@@ -224,8 +224,25 @@ test("Google OAuth returns to this origin and restores the session", async ({
     }
     if (url.pathname === "/rest/v1/profiles")
       return route.fulfill({
-        json: { id: "google-user", display_name: "Google User" },
+        json: {
+          id: "google-user",
+          display_name: "Snapgram",
+          snapgram_id: null,
+        },
       });
+    if (url.pathname === "/rest/v1/rpc/complete_profile") {
+      expect(request.postDataJSON()).toEqual({
+        chosen_name: "Google User",
+        chosen_id: "00000001",
+      });
+      return route.fulfill({
+        json: {
+          id: "google-user",
+          display_name: "Google User",
+          snapgram_id: "00000001",
+        },
+      });
+    }
     if (url.pathname === "/rest/v1/chat_members")
       return route.fulfill({ json: [] });
     return route.abort();
@@ -234,6 +251,9 @@ test("Google OAuth returns to this origin and restores the session", async ({
   await page.reload();
   await page.locator(".start").click();
   await page.locator(".google-button").click();
+  await expect(page.getByLabel("Display name")).toHaveValue("Google User");
+  await page.getByLabel("Snapgram ID").fill("00000001");
+  await button(page, "Continue to chats").click();
   await expect(page.locator(".welcome-chat")).toBeVisible();
   expect(redirectTo).toBe(new URL(page.url()).origin);
   expect(restoredUser).toBe(true);
@@ -241,8 +261,20 @@ test("Google OAuth returns to this origin and restores the session", async ({
 });
 
 // Use the real Auth client with a synthetic project. No hosted email is sent.
-async function openOtpForm(page, { rateLimited = false } = {}) {
+async function openOtpForm(
+  page,
+  { rateLimited = false, firstLogin = false } = {},
+) {
   const requests = [];
+  let profile = {
+    id: "test-user",
+    display_name: "Tester",
+    snapgram_id: "00123456",
+  };
+  if (firstLogin)
+    profile = { ...profile, display_name: "Snapgram", snapgram_id: null };
+  const peer = { display_name: "Asha", snapgram_id: "12345678901234567890" };
+  const chats = [];
   await page.route("**/src/lib/supabase-config.js*", (route) =>
     route.fulfill({
       contentType: "application/javascript",
@@ -281,11 +313,38 @@ async function openOtpForm(page, { rateLimited = false } = {}) {
         },
       });
     }
-    if (path === "/rest/v1/profiles")
+    if (path === "/rest/v1/profiles") return route.fulfill({ json: [profile] });
+    if (path === "/rest/v1/rpc/complete_profile") {
+      const { chosen_name, chosen_id } = req.postDataJSON();
+      if (chosen_id === peer.snapgram_id)
+        return route.fulfill({
+          status: 409,
+          json: { code: "23505", message: "Duplicate ID" },
+        });
+      profile = {
+        ...profile,
+        display_name: chosen_name,
+        snapgram_id: chosen_id,
+      };
+      return route.fulfill({ json: profile });
+    }
+    if (path === "/rest/v1/rpc/find_user")
       return route.fulfill({
-        json: { id: "test-user", display_name: "Tester" },
+        json: req.postDataJSON().target_id === peer.snapgram_id ? [peer] : [],
       });
-    if (path === "/rest/v1/chat_members") return route.fulfill({ json: [] });
+    if (path === "/rest/v1/rpc/start_chat_by_id") {
+      expect(req.postDataJSON()).toEqual({ target_id: peer.snapgram_id });
+      chats.push({
+        chat_id: "chat-one",
+        peer,
+        last: null,
+        activity: 1,
+        unread: false,
+      });
+      return route.fulfill({ json: "chat-one" });
+    }
+    if (path === "/rest/v1/messages") return route.fulfill({ json: [] });
+    if (path === "/rest/v1/chat_members") return route.fulfill({ json: chats });
     return route.abort();
   });
   await page.reload();
@@ -294,6 +353,55 @@ async function openOtpForm(page, { rateLimited = false } = {}) {
   await button(page, "Send OTP").click();
   return requests;
 }
+
+test("first OTP login claims a numeric ID once and finds people by exact ID", async ({
+  page,
+}) => {
+  const otherId = "12345678901234567890";
+  await openOtpForm(page, { firstLogin: true });
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await page.setViewportSize({ width: 320, height: 640 });
+  const id = page.getByLabel("Snapgram ID", { exact: true });
+  const submit = button(page, "Continue to chats");
+  await expect(page.getByLabel("Display name")).toBeEmpty();
+  await checkLayout(page);
+  await page.getByLabel("Display name").fill("  Riya  ");
+  for (const value of ["1234567", "1234a567", "1".repeat(33)]) {
+    await id.fill(value);
+    await expect(submit).toBeDisabled();
+  }
+  await id.fill(otherId);
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("taken");
+  await id.fill("00123456");
+  await submit.click();
+  await expect(page.locator(".me")).toHaveText("R");
+  await page.reload();
+  await button(page, "Profile").click();
+  await expect(page.locator(".id-line code")).toHaveText("00123456");
+  await expect(page.getByLabel("Display name")).toHaveValue("Riya");
+  await button(page, "Close").click();
+  await button(page, "New chat").click();
+  await id.fill("00123456");
+  await expect(page.getByText("This is your ID.")).toBeVisible();
+  await id.fill("12345678");
+  await button(page, "Search by ID").click();
+  await expect(page.getByRole("dialog")).toContainText("No one found");
+  await id.fill(otherId);
+  await button(page, "Search by ID").click();
+  await expect(page.getByRole("dialog")).toContainText("Asha");
+  await expect(page.locator(".entry")).toHaveCount(0);
+  await button(page, "Close").click();
+  await page.getByLabel("Search chats").fill(otherId);
+  await button(page, "Search by ID").click();
+  await expect(page.locator(".chat-list")).toContainText("Asha");
+  await button(page, "Start chat").click();
+  await expect(page.locator(".chat-head")).toContainText("Asha");
+  await button(page, "Chat details").click();
+  await expect(page.getByRole("dialog")).toContainText(otherId);
+  await checkLayout(page);
+});
 
 test("OTP sends a signup-capable request, rejects wrong codes and verifies leading zeroes", async ({
   page,
@@ -329,13 +437,33 @@ test("OTP sends a signup-capable request, rejects wrong codes and verifies leadi
   await button(page, "Verify OTP").click();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.locator(".messenger")).toBeVisible();
-  await expect(page.locator(".welcome-chat h2")).toHaveText("Your conversations");
+  await expect(page.locator(".welcome-chat h2")).toHaveText(
+    "Your conversations",
+  );
   await expect(
     page.locator(".welcome-chat").getByRole("button", { name: "New chat" }),
   ).toBeVisible();
   await page.reload();
   await expect(page.locator(".messenger")).toBeVisible();
   await expect(page.locator(".welcome-chat")).toBeVisible();
+});
+
+test("a deleted account with a cached session goes back to sign-in", async ({
+  page,
+}) => {
+  await openOtpForm(page);
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await expect(page.locator(".messenger")).toBeVisible();
+  await page.route("https://snapgram.test/rest/v1/profiles**", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("https://snapgram.test/auth/v1/logout**", (route) =>
+    route.fulfill({ status: 403, json: { message: "Session missing" } }),
+  );
+  await page.reload();
+  await expect(page.locator(".start")).toBeVisible();
+  await expect(page.locator(".messenger")).toHaveCount(0);
 });
 
 test("OTP resend resets digits and users can change email", async ({

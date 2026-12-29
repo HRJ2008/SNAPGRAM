@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Settings, SquarePen, Search, Monitor } from "lucide-react";
 import { useApp, Brand, IconButton, Avatar } from "../../ui";
 import { db } from "../../lib/supabase";
+import { validId } from "../contacts/contacts";
+import { IdSearch } from "../contacts/ContactList";
 
 export default function ChatList({
   profile,
@@ -11,6 +13,8 @@ export default function ChatList({
   more,
   paging,
   loadMore,
+  loaded,
+  create,
 }) {
   const { open, t, settings } = useApp();
   const [filter, setFilter] = useState("");
@@ -25,10 +29,12 @@ export default function ChatList({
   const results = chats.filter(
     (c) =>
       (!unread || c.unread) &&
-      [c.peer.display_name, c.last?.body].some((v) =>
+      [c.peer.display_name, c.peer.snapgram_id, c.last?.body].some((v) =>
         v?.toLowerCase().includes(term),
       ),
   );
+  const lookup =
+    db && validId(term) && !results.some((c) => c.peer.snapgram_id === term);
   return (
     <>
       <div className="rail-head">
@@ -64,8 +70,8 @@ export default function ChatList({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t(
-              "Search chats or latest messages",
-              "चैट या आखिरी मैसेज खोजें",
+              "Search chats or Snapgram ID",
+              "चैट या Snapgram आईडी खोजें",
             )}
             aria-label={t("Search chats", "चैट खोजें")}
           />
@@ -83,6 +89,18 @@ export default function ChatList({
         </div>
       </div>
       <nav className="chat-list" aria-label={t("Conversations", "चैट")}>
+        {lookup && (
+          <IdSearch
+            key={term}
+            value={term}
+            ownId={profile.snapgram_id}
+            create={async (id) => {
+              await create(id);
+              setFilter("");
+              setUnread(false);
+            }}
+          />
+        )}
         {results.map((c) => {
           const date = c.last && new Date(c.last.created_at);
           return (
@@ -121,9 +139,9 @@ export default function ChatList({
             </button>
           );
         })}
-        {!results.length && (
+        {!lookup && !results.length && (
           <p className="empty">
-            {!profile
+            {!loaded
               ? t("Loading chats…", "चैट लोड हो रही हैं…")
               : term
                 ? t("No matches in loaded chats", "लोड की गई चैट में कुछ नहीं मिला")

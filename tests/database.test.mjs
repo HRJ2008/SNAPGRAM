@@ -21,6 +21,8 @@ create publication supabase_realtime;
     "0003_row_level_security",
     "0004_realtime",
     "0005_storage",
+    "0006_snapgram_ids",
+    "0007_retire_uuid_chat",
   ]) {
     await db.exec(
       await readFile("supabase/migrations/" + name + ".sql", "utf8"),
@@ -39,10 +41,44 @@ create publication supabase_realtime;
   }
   await db.exec("set role anon");
   await assert.rejects(sql("select start_chat($1)", [a]), /permission denied/);
+  for (const fn of [
+    "find_user('00000001')",
+    "complete_profile('A','00000001')",
+    "start_chat_by_id('00000001')",
+  ])
+    await assert.rejects(sql("select * from " + fn), /permission denied/);
+  const claim = (name, code) =>
+    sql("select * from complete_profile($1,$2)", [name, code]);
+  const lookup = (code) => sql("select * from find_user($1)", [code]);
+  const chat = (code) => sql("select start_chat_by_id($1) id", [code]);
+  await login(b);
+  const longId = "12345678901234567890";
+  await claim("Bee", longId);
   await login(a);
   assert.equal((await sql("select id from profiles")).length, 1);
-  await assert.rejects(sql("select start_chat($1)", [a]), /Invalid/);
-  const [{ id }] = await sql("select start_chat($1) id", [b]);
+  await assert.rejects(sql("select start_chat($1)", [b]), /permission denied/);
+  assert.deepEqual(await lookup(longId), []);
+  await assert.rejects(chat(longId), /Invalid/);
+  for (const id of ["1234567", "1234567a", "1".repeat(33), null])
+    await assert.rejects(claim("A", id), /Invalid/);
+  await assert.rejects(claim("  ", "00000001"), /Invalid/);
+  await assert.rejects(claim("A", longId), { code: "23505" });
+  const [profile] = await claim("  A  ", "00000001");
+  assert.equal(profile.snapgram_id, "00000001");
+  assert.equal(profile.display_name, "A");
+  await assert.rejects(claim("Again", "22222222"), /already set up/);
+  await assert.rejects(
+    sql("update profiles set snapgram_id='22222222'"),
+    /permission denied/,
+  );
+  assert.deepEqual(await lookup("00000001"), []);
+  assert.deepEqual(await lookup("12345678"), []);
+  assert.deepEqual(await lookup(longId), [
+    { display_name: "Bee", snapgram_id: longId },
+  ]);
+  await assert.rejects(chat("00000001"), /Invalid/);
+  await assert.rejects(chat("99999999"), /Invalid/);
+  const [{ id }] = await chat(longId);
   const [{ id: mid }] = await sql(
     "insert into messages(chat_id,body) values($1,'hello') returning *",
     [id],
@@ -75,7 +111,7 @@ create publication supabase_realtime;
   );
   await sql("select mark_read($1,$2)", [id, mid]);
   await login(b);
-  assert.equal((await sql("select start_chat($1) id", [a]))[0].id, id);
+  assert.equal((await chat("00000001"))[0].id, id);
   assert.equal((await sql("select * from messages"))[0].sender_id, a);
   assert.equal((await sql("select * from profiles")).length, 2);
   assert.equal(

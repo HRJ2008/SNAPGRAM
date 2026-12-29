@@ -9,15 +9,15 @@ export default function Help() {
     [
       t("Getting started", "शुरू करें"),
       t(
-        "Choose a language, select Agree and continue, then sign in with your email or Google.",
-        "भाषा चुनें, आगे बढ़ें और ईमेल या Google से साइन इन करें।",
+        "Sign in with email or Google. On your first visit, enter a name and choose a unique Snapgram ID with 8–32 digits. You can copy your ID from Profile.",
+        "ईमेल या Google से साइन इन करें। पहली बार नाम और 8 से 32 अंकों की अलग Snapgram आईडी चुनें। प्रोफ़ाइल से आईडी कॉपी कर सकते हैं।",
       ),
     ],
     [
       t("How do I start a chat?", "नई चैट कैसे शुरू करें?"),
       t(
-        "Choose New chat and enter the Snapgram ID shared by the other user.",
-        "नई चैट चुनें और दूसरे यूज़र की Snapgram आईडी डालें।",
+        "Choose New chat, enter the full Snapgram ID and select Search by ID. Check the name before choosing Start chat.",
+        "नई चैट में पूरी Snapgram आईडी डालें और आईडी से खोजें चुनें। नाम जाँचकर चैट शुरू करें।",
       ),
     ],
     [

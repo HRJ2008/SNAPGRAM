@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, Search } from "lucide-react";
+import { findUser, validId } from "./contacts";
 import { useApp, Avatar, IconButton } from "../../ui";
 import { db } from "../../lib/supabase";
 export function Profile({ profile, update }) {
@@ -30,13 +31,13 @@ export function Profile({ profile, update }) {
           <div>
             {t("Your Snapgram ID", "आपकी Snapgram आईडी")}
             <div className="id-line">
-              <code>{user.id}</code>
+              <code>{profile.snapgram_id}</code>
               <IconButton
                 label={t("Copy ID", "आईडी कॉपी करें")}
                 icon={Copy}
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(user.id);
+                    await navigator.clipboard.writeText(profile.snapgram_id);
                     setNotice(t("Copied", "कॉपी किया"));
                   } catch {
                     setNotice(
@@ -71,9 +72,7 @@ export function Profile({ profile, update }) {
         />
       </label>
       {!db && (
-        <p>
-          {t("Saved in this browser only", "केवल इस ब्राउज़र में सेव होगी")}
-        </p>
+        <p>{t("Saved in this browser only", "केवल इस ब्राउज़र में सेव होगी")}</p>
       )}
       {notice && <span role="status">{notice}</span>}
       <button className="primary" disabled={busy || !name.trim()}>
@@ -82,24 +81,29 @@ export function Profile({ profile, update }) {
     </form>
   );
 }
-export function NewChat({ create }) {
+export function IdSearch({ create, ownId, value, onChange }) {
   const { t } = useApp();
-  const [value, setValue] = useState("");
+  const [match, setMatch] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function submit(e) {
-    e.preventDefault();
+  const id = value.trim();
+  const self = id === ownId;
+  async function submit(event) {
+    event.preventDefault();
+    if (!validId(id) || self || busy) return;
+    setError("");
     setBusy(true);
     try {
-      await create(value.trim());
+      if (match) {
+        await create(match.snapgram_id);
+        return;
+      }
+      const person = await findUser(id);
+      if (person) setMatch(person);
+      else setError(t("No one found with that ID.", "इस आईडी से कोई नहीं मिला।"));
     } catch {
       setError(
-        db
-          ? t(
-              "Could not open chat. Check the other person’s ID and your connection.",
-              "चैट नहीं खुली। दूसरे व्यक्ति की आईडी और कनेक्शन जाँचें।",
-            )
-          : t("Unable to save chat.", "चैट सेव नहीं हुई।"),
+        t("Couldn’t connect. Please try again.", "कनेक्शन नहीं हुआ। फिर कोशिश करें।"),
       );
     } finally {
       setBusy(false);
@@ -107,21 +111,90 @@ export function NewChat({ create }) {
   }
   return (
     <form className="stack" onSubmit={submit}>
+      {onChange && (
+        <label>
+          {t("Snapgram ID", "Snapgram आईडी")}
+          <input
+            required
+            inputMode="numeric"
+            autoComplete="off"
+            readOnly={busy}
+            placeholder={t("Enter 8–32 digits", "8 से 32 अंक डालें")}
+            value={value}
+            onChange={(e) => {
+              setMatch(null);
+              setError("");
+              onChange(e.target.value);
+            }}
+          />
+        </label>
+      )}
+      {match && (
+        <div className="inline" role="status">
+          <Avatar name={match.display_name} />
+          <div className="cell">
+            <strong>{match.display_name}</strong>
+            <span>{match.snapgram_id}</span>
+          </div>
+        </div>
+      )}
+      {self ? (
+        <p role="status">{t("This is your ID.", "यह आपकी आईडी है।")}</p>
+      ) : id && !validId(id) ? (
+        <p role="status">{t("Enter 8–32 digits.", "8 से 32 अंक डालें।")}</p>
+      ) : (
+        error && <span role="alert">{error}</span>
+      )}
+      {!self && (
+        <button
+          className={onChange || match ? "primary" : "secondary"}
+          disabled={!validId(id) || busy}
+        >
+          {!match && <Search size={18} />}
+          {match
+            ? t("Start chat", "चैट शुरू करें")
+            : t("Search by ID", "आईडी से खोजें")}
+        </button>
+      )}
+    </form>
+  );
+}
+
+export function NewChat({ create, ownId }) {
+  const { t } = useApp();
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (db)
+    return (
+      <IdSearch
+        create={create}
+        ownId={ownId}
+        value={value}
+        onChange={setValue}
+      />
+    );
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await create(value.trim());
+    } catch {
+      setError(t("Unable to save chat.", "चैट सेव नहीं हुई।"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
       <p>
-        {db
-          ? t(
-              "Ask the other person for the Snapgram ID shown in their profile.",
-              "दूसरे व्यक्ति से उनकी प्रोफ़ाइल में दिखने वाली Snapgram आईडी माँगें।",
-            )
-          : t(
-              "Create a conversation on this device. No one else will receive your messages.",
-              "इस डिवाइस पर चैट बनाएँ। किसी और को आपके मैसेज नहीं मिलेंगे।",
-            )}
+        {t(
+          "Create a conversation on this device. No one else will receive your messages.",
+          "इस डिवाइस पर चैट बनाएँ। किसी और को आपके मैसेज नहीं मिलेंगे।",
+        )}
       </p>
       <label>
-        {db
-          ? t("Snapgram ID", "Snapgram आईडी")
-          : t("Conversation name", "चैट का नाम")}
+        {t("Conversation name", "चैट का नाम")}
         <input
           required
           maxLength={60}

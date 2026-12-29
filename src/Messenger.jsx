@@ -1,10 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { db } from "./lib/supabase";
-import {
-  getProfile,
-  updateProfile,
-  startChat,
-} from "./features/contacts/contacts";
+import { updateProfile, startChat } from "./features/contacts/contacts";
+import ProfileSetup from "./features/contacts/ProfileSetup";
 import { useApp, read, save, Avatar } from "./ui";
 import {
   samples,
@@ -19,9 +16,18 @@ import ChatView from "./features/chats/ChatView";
 import Panels from "./Panels";
 
 export default function Messenger({ stack }) {
+  if (!db) return <Inbox stack={stack} />;
+  return (
+    <ProfileSetup>
+      {(profile) => <Inbox stack={stack} initialProfile={profile} />}
+    </ProfileSetup>
+  );
+}
+
+function Inbox({ stack, initialProfile }) {
   const { user, t, close, open } = useApp();
   const [data, setData] = useState(() =>
-    db ? { profile: null, chats: [] } : read("demo", samples(t)),
+    db ? { profile: initialProfile, chats: [] } : read("demo", samples(t)),
   );
   const { profile, chats } = data;
   const [selected, select] = useState(() =>
@@ -30,6 +36,7 @@ export default function Messenger({ stack }) {
   const [error, setError] = useState(false);
   const [revision, retry] = useState(0);
   const [more, setMore] = useState(false);
+  const [loaded, setLoaded] = useState(!db);
   const [paging, setPaging] = useState(false);
   const [storageWarning, setWarning] = useState(false);
   const chat = chats.find((c) => c.chat_id === selected);
@@ -61,9 +68,10 @@ export default function Messenger({ stack }) {
     const pending = new Map();
     async function load() {
       try {
-        const [me, rows] = await Promise.all([getProfile(user.id), inbox()]);
+        const rows = await inbox();
         if (!active) return;
-        setData((d) => ({ profile: me, chats: mergeChats(d.chats, rows) }));
+        merge(rows);
+        setLoaded(true);
         setMore(rows.length === pageSize);
         if (ready) setError(false);
       } catch {
@@ -176,7 +184,17 @@ export default function Messenger({ stack }) {
     <main className={"messenger" + (chat ? " viewing" : "")}>
       <aside>
         <ChatList
-          {...{ profile, chats, select, selected, more, paging, loadMore }}
+          {...{
+            profile,
+            chats,
+            select,
+            selected,
+            more,
+            paging,
+            loadMore,
+            loaded,
+            create,
+          }}
         />
         {error && (
           <button
@@ -237,7 +255,9 @@ export default function Messenger({ stack }) {
                 : t("Loading…", "लोड हो रहा है…")}
             </p>
           ))}
-        {page === "create" && <NewChat create={create} />}
+        {page === "create" && (
+          <NewChat create={create} ownId={profile.snapgram_id} />
+        )}
         {page === "info" && chat && (
           <div className="stack">
             <Avatar name={chat.peer.icon || chat.peer.display_name} />
@@ -245,7 +265,7 @@ export default function Messenger({ stack }) {
             {db ? (
               <>
                 <p>{chat.peer.about}</p>
-                <code>{chat.peer.id}</code>
+                <code>{chat.peer.snapgram_id}</code>
               </>
             ) : (
               <p>
