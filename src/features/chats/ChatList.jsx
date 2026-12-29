@@ -59,114 +59,119 @@ export default function ChatList({
           </button>
         )}
       </div>
-      <div className="tools">
-        <div className="title">
-          <h1>{t("Chats", "चैट")}</h1>
-          <IconButton
-            label={t("New chat", "नई चैट")}
-            icon={SquarePen}
-            onClick={() => open("create")}
-          />
+      <div className="conversation-pane">
+        <div className="tools">
+          <div className="title">
+            <h1>{t("Chats", "चैट")}</h1>
+            <IconButton
+              label={t("New chat", "नई चैट")}
+              icon={SquarePen}
+              onClick={() => open("create")}
+            />
+          </div>
+          <label className="search">
+            <Search size={18} />
+            <input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t("Search chats or username", "चैट या यूज़रनेम खोजें")}
+              aria-label={t("Search chats", "चैट खोजें")}
+            />
+          </label>
+          <div className="filters">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                aria-pressed={v === unread}
+                onClick={() => setUnread(v)}
+              >
+                {v ? t("Unread", "बिना पढ़े") : t("All", "सभी")}
+              </button>
+            ))}
+          </div>
         </div>
-        <label className="search">
-          <Search size={18} />
-          <input
-            type="search"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder={t("Search chats or username", "चैट या यूज़रनेम खोजें")}
-            aria-label={t("Search chats", "चैट खोजें")}
-          />
-        </label>
-        <div className="filters">
-          {[false, true].map((v) => (
-            <button
-              key={String(v)}
-              aria-pressed={v === unread}
-              onClick={() => setUnread(v)}
-            >
-              {v ? t("Unread", "बिना पढ़े") : t("All", "सभी")}
-            </button>
-          ))}
-        </div>
-      </div>
-      <nav className="chat-list" aria-label={t("Conversations", "चैट")}>
-        {lookup && (
-          <IdSearch
-            key={normalized}
-            value={username}
-            ownId={profile.snapgram_id}
-            create={async (id) => {
-              await create(id);
-              setFilter("");
-              setUnread(false);
-            }}
-          />
-        )}
-        {results.map((c) => {
-          const date = c.last && new Date(c.last.created_at);
-          return (
-            <button
-              className="entry"
-              key={c.chat_id}
-              aria-current={c.chat_id === selected}
-              onClick={() => select(c.chat_id)}
-            >
-              <Avatar name={c.peer.icon || c.peer.display_name} />
-              <span className="cell">
-                <strong>{c.peer.display_name}</strong>
-                <span>
-                  {c.last?.body || t("No messages yet", "अभी कोई मैसेज नहीं")}
+        <nav className="chat-list" aria-label={t("Conversations", "चैट")}>
+          {lookup && (
+            <IdSearch
+              key={normalized}
+              value={username}
+              ownId={profile.snapgram_id}
+              create={async (id) => {
+                await create(id);
+                setFilter("");
+                setUnread(false);
+              }}
+            />
+          )}
+          {results.map((c) => {
+            const date = c.last && new Date(c.last.created_at);
+            return (
+              <button
+                className="entry"
+                key={c.chat_id}
+                aria-current={c.chat_id === selected}
+                onClick={() => select(c.chat_id)}
+              >
+                <Avatar name={c.peer.icon || c.peer.display_name} />
+                <span className="cell">
+                  <strong>{c.peer.display_name}</strong>
+                  <span>
+                    {c.last?.body || t("No messages yet", "अभी कोई मैसेज नहीं")}
+                  </span>
                 </span>
-              </span>
-              <span className="meta">
-                {date &&
-                  (date.toDateString() === new Date().toDateString()
-                    ? date.toLocaleTimeString(settings.lang, {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })
-                    : date.toLocaleDateString(settings.lang, {
-                        day: "numeric",
-                        month: "short",
-                      }))}
-                {c.unread && (
-                  <span
-                    className="unread"
-                    role="img"
-                    aria-label={t("Unread", "बिना पढ़े")}
-                  />
-                )}
-              </span>
+                <span className="meta">
+                  {date &&
+                    (date.toDateString() === new Date().toDateString()
+                      ? date.toLocaleTimeString(settings.lang, {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })
+                      : date.toLocaleDateString(settings.lang, {
+                          day: "numeric",
+                          month: "short",
+                        }))}
+                  {c.unread && (
+                    <span
+                      className="unread"
+                      role="img"
+                      aria-label={t("Unread", "बिना पढ़े")}
+                    />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+          {!lookup && !results.length && (
+            <p className="empty">
+              {!loaded
+                ? t("Loading chats…", "चैट लोड हो रही हैं…")
+                : term
+                  ? t(
+                      "No matches in loaded chats",
+                      "लोड की गई चैट में कुछ नहीं मिला",
+                    )
+                  : unread
+                    ? t("All caught up", "सभी पढ़े गए")
+                    : t(
+                        "No chats yet. Start a new chat.",
+                        "अभी कोई चैट नहीं। नई चैट शुरू करें।",
+                      )}
+            </p>
+          )}
+          {more && (
+            <button className="secondary" disabled={paging} onClick={loadMore}>
+              {t("Load more chats", "और चैट लोड करें")}
             </button>
-          );
-        })}
-        {!lookup && !results.length && (
-          <p className="empty">
-            {!loaded
-              ? t("Loading chats…", "चैट लोड हो रही हैं…")
-              : term
-                ? t("No matches in loaded chats", "लोड की गई चैट में कुछ नहीं मिला")
-                : unread
-                  ? t("All caught up", "सभी पढ़े गए")
-                  : t(
-                      "No chats yet. Start a new chat.",
-                      "अभी कोई चैट नहीं। नई चैट शुरू करें।",
-                    )}
-          </p>
+          )}
+        </nav>
+        {!db && (
+          <div className="demo">
+            <Monitor size={17} />
+            {t("Only on this device", "सिर्फ़ इस डिवाइस पर")}
+          </div>
         )}
-        {more && (
-          <button className="secondary" disabled={paging} onClick={loadMore}>
-            {t("Load more chats", "और चैट लोड करें")}
-          </button>
-        )}
-      </nav>
-      {!db && (
-        <div className="demo">
-          <Monitor size={17} />
-          {t("Only on this device", "सिर्फ़ इस डिवाइस पर")}
-        </div>
-      )}
+      </div>
     </>
   );
 }

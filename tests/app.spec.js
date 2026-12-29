@@ -150,6 +150,34 @@ test("chat creation, composer, search, profile and reset", async ({ page }) => {
   await button(page, "Exit").click();
   await expect(page.locator(".start")).toBeVisible();
 });
+test("desktop inbox separates navigation, conversations and chat", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openChatFixture(page);
+  await expect(page.locator(".chat")).toBeVisible();
+  const bounds = await page.evaluate(() => {
+    const rect = (selector) => {
+      const { left, right, width } = document
+        .querySelector(selector)
+        .getBoundingClientRect();
+      return { left, right, width };
+    };
+    return {
+      rail: rect(".rail-head"),
+      conversations: rect(".conversation-pane"),
+      chat: rect(".chat"),
+    };
+  });
+  expect(bounds.rail.width).toBeLessThan(bounds.conversations.width);
+  expect(bounds.conversations.left).toBeGreaterThanOrEqual(
+    bounds.rail.right - 1,
+  );
+  expect(bounds.chat.left).toBeGreaterThanOrEqual(
+    bounds.conversations.right - 1,
+  );
+  expect(bounds.chat.width).toBeGreaterThan(bounds.conversations.width);
+});
 test("small screen, separate panes and per-chat drafts", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 680 });
   await openChatFixture(page);
