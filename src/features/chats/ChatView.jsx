@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { ArrowLeft, Search, Info, X } from "lucide-react";
+import { ArrowLeft, Search, Info, X, Phone, Video } from "lucide-react";
 import { useApp, Avatar, IconButton } from "../../ui";
 import { db } from "../../lib/supabase";
 import { sendText } from "../messages/messages";
 import { useRealtimeMessages } from "../messages/useRealtimeMessages";
 import MessageList from "../messages/MessageList";
 import MessageComposer from "../messages/MessageComposer";
-export default function ChatView({ chat, exit, localSend, drafts }) {
+export default function ChatView({ chat, exit, localSend, drafts, calls }) {
   const { t, open } = useApp();
   const history = useRealtimeMessages(chat);
   const [search, setSearch] = useState(null);
@@ -32,6 +32,12 @@ export default function ChatView({ chat, exit, localSend, drafts }) {
             )}
           </span>
         </button>
+        {db && <>
+          <IconButton icon={Phone} label={t("Voice call", "वॉइस कॉल")}
+            onClick={() => calls.start(chat, false)} />
+          <IconButton icon={Video} label={t("Video call", "वीडियो कॉल")}
+            onClick={() => calls.start(chat, true)} />
+        </>}
         <IconButton
           icon={search === null ? Search : X}
           label={t("Search messages", "मैसेज खोजें")}

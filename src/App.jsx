@@ -185,7 +185,9 @@ export default function App() {
               </section>
             )}
             <img
-              src="/world.svg"
+              src="/globe.png"
+              width="1331"
+              height="1181"
               className="world"
               alt=""
               fetchPriority="high"

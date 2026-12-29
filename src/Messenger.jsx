@@ -17,6 +17,8 @@ import {
 import { Profile, NewChat } from "./features/contacts/ContactList";
 import ChatList from "./features/chats/ChatList";
 import ChatView from "./features/chats/ChatView";
+import { useCalls } from "./features/calls/useCalls";
+import CallDialog from "./features/calls/CallDialog";
 import Panels from "./Panels";
 
 export default function Messenger({ stack }) {
@@ -30,6 +32,7 @@ export default function Messenger({ stack }) {
 
 function Inbox({ stack, initialProfile }) {
   const { user, t, close, open } = useApp();
+  const calls = useCalls(user.id);
   const [data, setData] = useState(() =>
     db ? { profile: initialProfile, chats: [] } : read("demo", samples(t)),
   );
@@ -227,6 +230,7 @@ function Inbox({ stack, initialProfile }) {
         <ChatView
           key={chat.chat_id}
           chat={chat}
+          calls={calls}
           drafts={drafts.current}
           localSend={(text) =>
             local({ profile, chats: localSend(chats, selected, text) })
@@ -235,7 +239,7 @@ function Inbox({ stack, initialProfile }) {
         />
       ) : (
         <section className="empty welcome-chat">
-          <img alt="" src="/world.svg" />
+          <img alt="" src="/globe.png" />
           <h2>{t("Your conversations", "आपकी चैट")}</h2>
           <p>
             {t(
@@ -281,6 +285,7 @@ function Inbox({ stack, initialProfile }) {
           </div>
         )}
       </Panels>
+      {calls.state && <CallDialog calls={calls} />}
     </main>
   );
 }

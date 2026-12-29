@@ -35,10 +35,17 @@ export default function Help() {
       ),
     ],
     [
+      t("Voice and video calls", "वॉइस और वीडियो कॉल"),
+      t(
+        "Keep Snapgram open on both devices. In a chat, choose the phone or camera button and allow access. The other person can accept or decline. If a call fails, check permissions and try a different network.",
+        "दोनों डिवाइस पर Snapgram खुला रखें। चैट में फ़ोन या कैमरा चुनें और अनुमति दें। दूसरा व्यक्ति कॉल स्वीकार या अस्वीकार कर सकता है। कॉल न लगे तो अनुमति जाँचें और दूसरा नेटवर्क आज़माएँ।",
+      ),
+    ],
+    [
       t("Messaging and keyboard shortcuts", "मैसेज और कीबोर्ड शॉर्टकट"),
       t(
-        "Enter sends, Shift + Enter adds a line, and Escape closes a panel. Text and emoji are supported. Calls, file sharing and GIFs are unavailable.",
-        "Enter से भेजें, Shift + Enter से नई लाइन जोड़ें और Escape से पैनल बंद करें। टेक्स्ट और इमोजी उपलब्ध हैं। कॉल, फ़ाइलें और GIF उपलब्ध नहीं हैं।",
+        "Enter sends, Shift + Enter adds a line, and Escape closes a panel. Text and emoji are supported. File sharing and GIFs are unavailable.",
+        "Enter से भेजें, Shift + Enter से नई लाइन जोड़ें और Escape से पैनल बंद करें। टेक्स्ट और इमोजी उपलब्ध हैं। फ़ाइलें और GIF उपलब्ध नहीं हैं।",
       ),
     ],
     [

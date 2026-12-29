@@ -164,6 +164,12 @@ export default function Panels({ stack, children, reset }) {
           <div className="stack">
             <p>
               {t(
+                "Calls use WebRTC. Supabase processes connection details. Direct calls can reveal your network address to the other person. Snapgram does not record calls.",
+                "कॉल WebRTC से होती हैं। Supabase कनेक्शन की जानकारी प्रोसेस करता है। सीधी कॉल में दूसरे व्यक्ति को आपका नेटवर्क पता दिख सकता है। Snapgram कॉल रिकॉर्ड नहीं करता।",
+              )}
+            </p>
+            <p>
+              {t(
                 "Language and accessibility preferences are stored in this browser.",
                 "भाषा और ऐक्सेसिबिलिटी इस ब्राउज़र में सेव होती हैं।",
               )}

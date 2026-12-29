@@ -10,6 +10,15 @@ test("Direct chat membership, grants, unread state and profile isolation", async
 create role authenticated;
 create role anon;
 create schema auth;
+create schema realtime;
+create table realtime.messages(extension text, topic text, payload jsonb, event text, private boolean);
+alter table realtime.messages enable row level security;
+grant usage on schema realtime to authenticated;
+grant select on realtime.messages to authenticated;
+create function realtime.topic() returns text language sql as $$select current_setting('realtime.topic',true)$$;
+create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$
+  insert into realtime.messages values ('broadcast',$3,$1,$2,$4)
+$$;
 create table auth.users(id uuid primary key default gen_random_uuid(), raw_user_meta_data jsonb);
 create function auth.uid() returns uuid language sql as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;
 grant usage on schema auth to authenticated,anon;
@@ -50,7 +59,7 @@ create publication supabase_realtime;
     priorChat,
   ]);
   await db.exec("reset role");
-  for (const file of ["0008_usernames", "0009_retire_numeric_ids"])
+  for (const file of ["0008_usernames", "0009_retire_numeric_ids","0010_direct_calls"])
     await db.exec(
       await readFile("supabase/migrations/" + file + ".sql", "utf8"),
     );
@@ -60,6 +69,7 @@ create publication supabase_realtime;
     "find_user('User_001')",
     "claim_username('A','User_001')",
     "start_chat_by_id('User_001')",
+    "signal_call(gen_random_uuid(),gen_random_uuid(),'end',false)",
   ])
     await assert.rejects(sql("select * from " + fn), /permission denied/);
   const claim = (name, code) =>
@@ -116,6 +126,15 @@ create publication supabase_realtime;
   await assert.rejects(chat("User_001"), /Invalid/);
   await assert.rejects(chat("99999999"), /Invalid/);
   const [{ id }] = await chat(longId.toLowerCase());
+  const call = (action,sdp=null) => sql(
+    "select signal_call($1,gen_random_uuid(),$2,true,$3)",[id,action,sdp]);
+  await assert.rejects(call("unknown"), /Invalid/);
+  await assert.rejects(call("answer","invalid"), /Invalid/);
+  await call("offer","v=0");
+  await assert.rejects(call("offer","v=0"),/Wait/);
+  await assert.rejects(sql("insert into realtime.messages(topic) values ('calls:test')"), /permission denied/);
+  await sql("select set_config('realtime.topic',$1,false)", ["calls:"+b]);
+  assert.equal((await sql("select * from realtime.messages")).length,0);
   const [{ id: mid }] = await sql(
     "insert into messages(chat_id,body) values($1,'hello') returning *",
     [id],
@@ -132,6 +151,8 @@ create publication supabase_realtime;
     /check constraint/,
   );
   await login(c);
+  await assert.rejects(call("end"), /membership required/);
+  assert.equal((await sql("select * from realtime.messages")).length,0);
   for (const table of ["messages", "chats", "chat_members"])
     assert.equal((await sql("select * from " + table)).length, 0);
   await assert.rejects(
@@ -148,6 +169,11 @@ create publication supabase_realtime;
   );
   await sql("select mark_read($1,$2)", [id, mid]);
   await login(b);
+  const [ring] = await sql("select * from realtime.messages");
+  assert.equal(ring.topic,"calls:"+b);
+  assert.equal(ring.private,true);
+  assert.equal(ring.payload.name,"A");
+  assert.equal(ring.payload.chat,id);
   assert.equal((await chat("USER_001"))[0].id, id);
   assert.equal((await sql("select * from messages"))[0].sender_id, a);
   assert.equal((await sql("select * from profiles")).length, 2);
