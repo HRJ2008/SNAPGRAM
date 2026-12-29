@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Copy, Search } from "lucide-react";
-import { findUser, validId } from "./contacts";
+import {
+  findUser,
+  validUsername,
+  searchUsername,
+  usernameHint,
+} from "./contacts";
 import { useApp, Avatar, IconButton } from "../../ui";
 import { db } from "../../lib/supabase";
 export function Profile({ profile, update }) {
@@ -29,11 +34,11 @@ export function Profile({ profile, update }) {
         <>
           <span>{user.email}</span>
           <div>
-            {t("Your Snapgram ID", "आपकी Snapgram आईडी")}
+            {t("Your username", "आपका यूज़रनेम")}
             <div className="id-line">
-              <code>{profile.snapgram_id}</code>
+              <code>@{profile.snapgram_id}</code>
               <IconButton
-                label={t("Copy ID", "आईडी कॉपी करें")}
+                label={t("Copy username", "यूज़रनेम कॉपी करें")}
                 icon={Copy}
                 onClick={async () => {
                   try {
@@ -42,8 +47,8 @@ export function Profile({ profile, update }) {
                   } catch {
                     setNotice(
                       t(
-                        "Select the ID and copy it manually.",
-                        "आईडी चुनकर कॉपी करें।",
+                        "Select the username and copy it manually.",
+                        "यूज़रनेम चुनकर कॉपी करें।",
                       ),
                     );
                   }
@@ -86,11 +91,11 @@ export function IdSearch({ create, ownId, value, onChange }) {
   const [match, setMatch] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const id = value.trim();
-  const self = id === ownId;
+  const id = searchUsername(value);
+  const self = id.toLowerCase() === ownId.toLowerCase();
   async function submit(event) {
     event.preventDefault();
-    if (!validId(id) || self || busy) return;
+    if (!validUsername(id) || self || busy) return;
     setError("");
     setBusy(true);
     try {
@@ -100,7 +105,10 @@ export function IdSearch({ create, ownId, value, onChange }) {
       }
       const person = await findUser(id);
       if (person) setMatch(person);
-      else setError(t("No one found with that ID.", "इस आईडी से कोई नहीं मिला।"));
+      else
+        setError(
+          t("No one found with that username.", "इस यूज़रनेम से कोई नहीं मिला।"),
+        );
     } catch {
       setError(
         t("Couldn’t connect. Please try again.", "कनेक्शन नहीं हुआ। फिर कोशिश करें।"),
@@ -113,13 +121,15 @@ export function IdSearch({ create, ownId, value, onChange }) {
     <form className="stack" onSubmit={submit}>
       {onChange && (
         <label>
-          {t("Snapgram ID", "Snapgram आईडी")}
+          {t("Username", "यूज़रनेम")}
           <input
             required
-            inputMode="numeric"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             autoComplete="off"
             readOnly={busy}
-            placeholder={t("Enter 8–32 digits", "8 से 32 अंक डालें")}
+            placeholder="@Harsh_01"
             value={value}
             onChange={(e) => {
               setMatch(null);
@@ -134,26 +144,26 @@ export function IdSearch({ create, ownId, value, onChange }) {
           <Avatar name={match.display_name} />
           <div className="cell">
             <strong>{match.display_name}</strong>
-            <span>{match.snapgram_id}</span>
+            <span>@{match.snapgram_id}</span>
           </div>
         </div>
       )}
       {self ? (
-        <p role="status">{t("This is your ID.", "यह आपकी आईडी है।")}</p>
-      ) : id && !validId(id) ? (
-        <p role="status">{t("Enter 8–32 digits.", "8 से 32 अंक डालें।")}</p>
+        <p role="status">{t("This is your username.", "यह आपका यूज़रनेम है।")}</p>
+      ) : id && !validUsername(id) ? (
+        <p role="status">{usernameHint(t)}</p>
       ) : (
         error && <span role="alert">{error}</span>
       )}
       {!self && (
         <button
           className={onChange || match ? "primary" : "secondary"}
-          disabled={!validId(id) || busy}
+          disabled={!validUsername(id) || busy}
         >
           {!match && <Search size={18} />}
           {match
             ? t("Start chat", "चैट शुरू करें")
-            : t("Search by ID", "आईडी से खोजें")}
+            : t("Search by username", "यूज़रनेम से खोजें")}
         </button>
       )}
     </form>

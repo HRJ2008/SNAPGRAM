@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useApp, Brand } from "../../ui";
-import { completeProfile, getProfile, validId } from "./contacts";
+import {
+  completeProfile,
+  getProfile,
+  validUsername,
+  usernameHint,
+} from "./contacts";
 
 export default function ProfileSetup({ children }) {
   const { user, leave, t } = useApp();
@@ -25,7 +30,7 @@ export default function ProfileSetup({ children }) {
     };
   }, [user.id, revision]);
 
-  if (profile?.snapgram_id) return children(profile);
+  if (validUsername(profile?.snapgram_id)) return children(profile);
   return (
     <div className="welcome">
       <header className="mast">
@@ -63,14 +68,14 @@ export default function ProfileSetup({ children }) {
 function SetupForm({ profile, onSave }) {
   const { t, user } = useApp();
   const [name, setName] = useState(
-    profile.display_name === "Snapgram"
+    !profile.snapgram_id && profile.display_name === "Snapgram"
       ? String(user.user_metadata?.full_name || "").slice(0, 60)
       : profile.display_name,
   );
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const valid = validId(id);
+  const valid = validUsername(id);
   async function submit(event) {
     event.preventDefault();
     if (busy || !valid || !name.trim()) return;
@@ -82,14 +87,14 @@ function SetupForm({ profile, onSave }) {
       if (err.code === "23505") {
         setError(
           t(
-            "That ID is taken. Choose another.",
-            "यह आईडी पहले से ली गई है। दूसरी चुनें।",
+            "That username is taken. Choose another.",
+            "यह यूज़रनेम पहले से लिया गया है। दूसरा चुनें।",
           ),
         );
       } else {
         // A retry after a lost response or setup in another tab.
         const saved = await getProfile(user.id).catch(() => null);
-        if (saved?.snapgram_id) onSave(saved);
+        if (validUsername(saved?.snapgram_id)) onSave(saved);
         else
           setError(
             t(
@@ -105,12 +110,21 @@ function SetupForm({ profile, onSave }) {
   return (
     <form className="stack" onSubmit={submit}>
       <div>
-        <h1>{t("Set up your profile", "अपनी प्रोफ़ाइल बनाएँ")}</h1>
+        <h1>
+          {profile.snapgram_id
+            ? t("Choose a username", "यूज़रनेम चुनें")
+            : t("Set up your profile", "अपनी प्रोफ़ाइल बनाएँ")}
+        </h1>
         <p>
-          {t(
-            "Friends can find you by your Snapgram ID.",
-            "दोस्त आपकी Snapgram आईडी से आपको ढूँढ सकते हैं।",
-          )}
+          {profile.snapgram_id
+            ? t(
+                "Your username will replace your numeric ID. Your chats will stay here.",
+                "नया यूज़रनेम आपकी पुरानी नंबर वाली आईडी की जगह लेगा। आपकी चैट सुरक्षित रहेंगी।",
+              )
+            : t(
+                "Friends can find you by your username.",
+                "दोस्त आपके यूज़रनेम से आपको ढूँढ सकते हैं।",
+              )}
         </p>
       </div>
       <label>
@@ -126,13 +140,15 @@ function SetupForm({ profile, onSave }) {
       </label>
       <div>
         <label>
-          {t("Snapgram ID", "Snapgram आईडी")}
+          {t("Username", "यूज़रनेम")}
           <input
             required
-            inputMode="numeric"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             autoComplete="off"
             aria-describedby="id-hint"
-            placeholder="00123456"
+            placeholder="Harsh_01"
             readOnly={busy}
             value={id}
             aria-invalid={!!id && !valid}
@@ -143,10 +159,8 @@ function SetupForm({ profile, onSave }) {
           />
         </label>
         <p id="id-hint" className="small">
-          {t(
-            "Choose 8–32 digits. You can’t change this ID later.",
-            "8 से 32 अंक चुनें। बाद में आईडी नहीं बदली जा सकती।",
-          )}
+          {usernameHint(t)}{" "}
+          {t("You can’t change it later.", "बाद में इसे नहीं बदल सकते।")}
         </p>
       </div>
       {error && <span role="alert">{error}</span>}

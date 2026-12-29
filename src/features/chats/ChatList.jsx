@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Settings, SquarePen, Search, Monitor } from "lucide-react";
 import { useApp, Brand, IconButton, Avatar } from "../../ui";
 import { db } from "../../lib/supabase";
-import { validId } from "../contacts/contacts";
+import { validUsername, searchUsername } from "../contacts/contacts";
 import { IdSearch } from "../contacts/ContactList";
 
 export default function ChatList({
@@ -26,15 +26,20 @@ export default function ChatList({
     }
   }, [selected]);
   const term = filter.trim().toLowerCase();
+  const username = searchUsername(filter);
+  const normalized = username.toLowerCase();
   const results = chats.filter(
     (c) =>
       (!unread || c.unread) &&
-      [c.peer.display_name, c.peer.snapgram_id, c.last?.body].some((v) =>
+      ([c.peer.display_name, c.last?.body].some((v) =>
         v?.toLowerCase().includes(term),
-      ),
+      ) ||
+        (normalized && c.peer.snapgram_id?.toLowerCase().includes(normalized))),
   );
   const lookup =
-    db && validId(term) && !results.some((c) => c.peer.snapgram_id === term);
+    db &&
+    validUsername(username) &&
+    !results.some((c) => c.peer.snapgram_id?.toLowerCase() === normalized);
   return (
     <>
       <div className="rail-head">
@@ -69,10 +74,7 @@ export default function ChatList({
             type="search"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder={t(
-              "Search chats or Snapgram ID",
-              "चैट या Snapgram आईडी खोजें",
-            )}
+            placeholder={t("Search chats or username", "चैट या यूज़रनेम खोजें")}
             aria-label={t("Search chats", "चैट खोजें")}
           />
         </label>
@@ -91,8 +93,8 @@ export default function ChatList({
       <nav className="chat-list" aria-label={t("Conversations", "चैट")}>
         {lookup && (
           <IdSearch
-            key={term}
-            value={term}
+            key={normalized}
+            value={username}
             ownId={profile.snapgram_id}
             create={async (id) => {
               await create(id);

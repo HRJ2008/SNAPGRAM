@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { db } from "./lib/supabase";
-import { updateProfile, startChat } from "./features/contacts/contacts";
+import {
+  updateProfile,
+  startChat,
+  validUsername,
+} from "./features/contacts/contacts";
 import ProfileSetup from "./features/contacts/ProfileSetup";
 import { useApp, read, save, Avatar } from "./ui";
 import {
@@ -265,7 +269,9 @@ function Inbox({ stack, initialProfile }) {
             {db ? (
               <>
                 <p>{chat.peer.about}</p>
-                <code>{chat.peer.snapgram_id}</code>
+                {validUsername(chat.peer.snapgram_id) && (
+                  <code>@{chat.peer.snapgram_id}</code>
+                )}
               </>
             ) : (
               <p>

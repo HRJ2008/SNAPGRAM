@@ -170,8 +170,8 @@ export default function Panels({ stack, children, reset }) {
             </p>
             <p>
               {t(
-                "Supabase processes your email, login, profile and messages. Signed-in users who search for your exact ID can see your name and ID. Chat partners can also see your profile and shared messages. The service operator can access stored content. Messages are not end-to-end encrypted.",
-                "Supabase आपके ईमेल, लॉगिन, प्रोफ़ाइल और मैसेज का उपयोग करता है। साइन इन करने वाले लोग पूरी आईडी खोजकर आपका नाम और आईडी देख सकते हैं। चैट के सदस्य प्रोफ़ाइल और साझा मैसेज भी देख सकते हैं। सेवा संचालक सेव की गई सामग्री देख सकते हैं। मैसेज एंड-टू-एंड एन्क्रिप्टेड नहीं हैं।",
+                "Supabase processes your email, login, profile and messages. Signed-in users who search for your full username can see your name and username. Chat partners can also see your profile and shared messages. The service operator can access stored content. Messages are not end-to-end encrypted.",
+                "Supabase आपके ईमेल, लॉगिन, प्रोफ़ाइल और मैसेज का उपयोग करता है। साइन इन करने वाले लोग पूरा यूज़रनेम खोजकर आपका नाम और यूज़रनेम देख सकते हैं। चैट के सदस्य प्रोफ़ाइल और साझा मैसेज भी देख सकते हैं। सेवा संचालक सेव की गई सामग्री देख सकते हैं। मैसेज एंड-टू-एंड एन्क्रिप्टेड नहीं हैं।",
               )}
             </p>
           </div>
