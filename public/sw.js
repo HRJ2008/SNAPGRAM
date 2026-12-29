@@ -1,0 +1,76 @@
+const cacheName = "snapgram-shell-v1";
+const coreFiles = [
+  "/",
+  "/download",
+  "/manifest.webmanifest",
+  "/snapgram.png",
+  "/apple-touch-icon.png",
+  "/icons/icon-192.webp",
+  "/icons/icon-512.webp",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(cacheName)
+      .then((cache) => cache.addAll(coreFiles))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("snapgram-") && key !== cacheName)
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (
+    request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/")
+  )
+    return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then(async (response) => {
+          if (response.ok) {
+            const cache = await caches.open(cacheName);
+            await cache.put(request, response.clone());
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) || caches.match("/")),
+    );
+    return;
+  }
+
+  if (!["script", "style", "image", "font"].includes(request.destination))
+    return;
+  event.respondWith(
+    caches.match(request).then(
+      (cached) =>
+        cached ||
+        fetch(request).then(async (response) => {
+          if (response.ok) {
+            const cache = await caches.open(cacheName);
+            await cache.put(request, response.clone());
+          }
+          return response;
+        }),
+    ),
+  );
+});

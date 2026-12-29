@@ -1,0 +1,8 @@
+{
+  "appId": "com.hrj2008.snapgram",
+  "appName": "Snapgram",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

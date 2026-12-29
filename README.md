@@ -1,6 +1,6 @@
 # Snapgram
 
-A React + Vite messaging site with a responsive two-pane inbox, English and Hindi UI, keyboard navigation, and Supabase Google and email OTP authentication and direct messaging.
+A React + Vite messaging site with a responsive three-pane inbox, English and Hindi UI, keyboard navigation, Supabase Google and email OTP authentication, direct messaging and native app builds.
 
 ## Run locally
 
@@ -59,6 +59,28 @@ Both people must have Snapgram open over HTTPS or localhost. Open a direct chat 
 WebRTC carries media between peers. Snapgram does not record it. Direct calls can disclose network addresses to the other participant. The database checks membership and derives the caller and recipient. A private [Supabase Realtime broadcast](https://supabase.com/docs/guides/realtime/broadcast) carries signaling data, including connection descriptions, via Realtime's message storage. Keep client publish permissions disabled for private call topics. Each signed-in inbox subscribes to one call topic regardless of chat count.
 
 The default uses Cloudflare STUN. For restrictive networks, provide a coturn server with REST authentication. Set `TURN_URLS` (comma-separated TURN and TURN-over-TLS URLs) and `TURN_SECRET` only in the Express host environment and restart it. The authenticated POST route `/api/calls/ice` issues time-limited credentials. Vite development and static hosting use direct connections only. Test relay capacity, cross-network connectivity and call abuse limits before broad rollout.
+
+### Downloads and native apps
+
+`/download` checks the public GitHub Releases API and only enables installer links for uploaded assets with the expected Snapgram filename. It currently offers the iPhone PWA; desktop and Android buttons stay disabled until a release contains those files. iPhone users open Snapgram in Safari and choose **Share → Add to Home Screen**. The PWA includes a web manifest, branded icons and a same-origin offline shell.
+
+The Capacitor app ID is `com.hrj2008.snapgram`. Android and iOS Google sign-in use the native browser and return through `com.hrj2008.snapgram://login-callback`. Add that exact URI under Supabase **Authentication → URL Configuration → Redirect URLs**. `npm run build:android` and `npm run build:ios` build the web bundle and sync it into the native projects. Open `ios/App/App.xcodeproj` in Xcode on macOS to run or archive the iOS app.
+
+The Windows and macOS Electron installers wrap the existing HTTPS website, so they preserve its Supabase origin and require an internet connection. Releases are built when a `v*` tag is pushed:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Set these GitHub repository **Actions variables** so Capacitor builds include the existing Supabase project:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+For a signed, upgradeable Android APK, create one permanent release keystore and store its Base64 contents and credentials as GitHub **Actions secrets** named `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_STORE_PASSWORD`. Never commit the keystore or put it in Actions variables. Without these secrets, the workflow skips the Android APK but still publishes available desktop installers. Keep the keystore backed up; future APK updates must use the same key.
+
+The workflow also compiles an iOS Simulator build on macOS. An installable iOS/App Store package needs Apple signing credentials and paid Apple Developer distribution; until then, the iPhone download uses the PWA. The Windows executable and macOS disk images are unsigned and may show operating-system security warnings.
 
 ### Data model and operational limits
 

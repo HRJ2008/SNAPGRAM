@@ -34,6 +34,9 @@ app.post("/api/calls/ice", async (req,res) => {
     res.sendStatus(503);
   }
 });
+app.get("/download", (_req, res) => {
+  res.sendFile(fileURLToPath(new URL("./dist/download/index.html", import.meta.url)));
+});
 app.use(
   express.static(fileURLToPath(new URL("./dist/", import.meta.url)), {
     setHeaders(res, path) {

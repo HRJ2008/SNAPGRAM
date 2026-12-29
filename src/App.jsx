@@ -11,6 +11,7 @@ import { Context, Brand, IconButton, read, save } from "./ui";
 import { db, partialConfig } from "./lib/supabase";
 import { useSession } from "./features/auth/AuthProvider";
 import AuthForm from "./features/auth/AuthForm";
+import { initializeNativeAuth } from "./features/auth/nativeAuth";
 import Panels from "./Panels";
 const Messenger = lazy(() => import("./Messenger"));
 const defaults = {
@@ -87,6 +88,20 @@ export default function App() {
     document.documentElement.lang = settings.lang;
     document.documentElement.classList.toggle("contrast", settings.contrast);
   }, [settings]);
+  useEffect(() => {
+    const showNativeAuthError = (event) => setError(event.detail);
+    window.addEventListener("snapgram:native-auth-error", showNativeAuthError);
+    return () =>
+      window.removeEventListener(
+        "snapgram:native-auth-error",
+        showNativeAuthError,
+      );
+  }, []);
+  useEffect(() => {
+    initializeNativeAuth().catch((error) => {
+      console.error("Snapgram native sign-in could not be initialized:", error);
+    });
+  }, []);
   useEffect(() => {
     if (!user) close();
   }, [user?.id]);

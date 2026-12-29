@@ -1,0 +1,7 @@
+{
+  "name": "snapgram-desktop",
+  "version": "1.0.0",
+  "description": "Snapgram desktop app",
+  "author": "Snapgram",
+  "main": "main.cjs"
+}

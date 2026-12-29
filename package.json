@@ -1,5 +1,7 @@
 {
   "name": "snapgram",
+  "description": "Snapgram direct messaging for web, desktop, and mobile.",
+  "author": "Snapgram",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -9,11 +11,20 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:android": "npm run build && cap sync android",
+    "build:ios": "npm run build && cap sync ios",
     "start": "node server.mjs",
+    "package:windows": "electron-builder --win nsis --x64 --publish never",
+    "package:macos": "electron-builder --mac dmg --x64 --arm64 --publish never",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@fontsource-variable/dm-sans": "^6.0.0",
     "@fontsource-variable/noto-sans-devanagari": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
@@ -25,10 +36,43 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@capacitor/cli": "^9.2.1",
     "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "prettier": "^3.10.3",
     "vite": "^8.4.6"
+  },
+  "build": {
+    "appId": "com.hrj2008.snapgram",
+    "productName": "Snapgram",
+    "directories": {
+      "app": "electron",
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "snapgram.png",
+      "snapgram.ico"
+    ],
+    "win": {
+      "icon": "electron/snapgram.ico",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Snapgram-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "Snapgram-macOS-${arch}.${ext}"
+    }
   }
 }

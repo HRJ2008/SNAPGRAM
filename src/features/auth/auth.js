@@ -1,5 +1,10 @@
 import { db, query } from "../../lib/supabase";
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
+import { initializeNativeAuth, nativeRedirectUrl } from "./nativeAuth";
+
 export function signInWithGoogle() {
+  if (Capacitor.isNativePlatform()) return signInWithGoogleNative();
   return query(
     db.auth.signInWithOAuth({
       provider: "google",
@@ -8,6 +13,21 @@ export function signInWithGoogle() {
       },
     }),
   );
+}
+
+async function signInWithGoogleNative() {
+  await initializeNativeAuth();
+  const { url } = await query(
+    db.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: nativeRedirectUrl,
+        skipBrowserRedirect: true,
+      },
+    }),
+  );
+  if (!url) throw new Error("Supabase did not return the Google sign-in URL.");
+  await Browser.open({ url });
 }
 
 export function requestEmailCode(email) {
