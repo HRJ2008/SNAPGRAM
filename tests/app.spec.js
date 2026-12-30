@@ -534,6 +534,10 @@ test("OTP sends a signup-capable request, rejects wrong codes and verifies leadi
   const requests = await openOtpForm(page);
   const boxes = page.locator(".otp-boxes input");
   await expect(boxes).toHaveCount(6);
+  const form = page.locator(".signin form");
+  await expect(form.getByRole("heading")).toHaveText("Enter the code");
+  await expect(form).not.toContainText("otp@example.test");
+  await expect(form).not.toContainText("10 minutes");
   expect(requests).toEqual([{ email: "otp@example.test", create_user: true }]);
   await expect(boxes.first()).toBeFocused();
   await page.keyboard.type("01");

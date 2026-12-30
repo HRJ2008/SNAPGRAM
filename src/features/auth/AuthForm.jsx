@@ -171,59 +171,49 @@ export default function AuthForm() {
         >
           <h2>
             {verifying
-              ? t("Enter your code", "कोड डालें")
+              ? t("Enter the code", "कोड डालें")
               : t("Enter your email", "अपना ईमेल डालें")}
           </h2>
           {verifying ? (
-            <>
-              <p className="otp-email" role="status">
-                {t(
-                  "Enter the 6-digit code sent to ",
-                  "इस ईमेल पर भेजा गया 6 अंकों का कोड डालें — ",
-                )}
-                <bdi>{email}</bdi>
-                {t(". It expires in 10 minutes.", "। यह 10 मिनट तक मान्य है।")}
-              </p>
-              <div
-                className="otp-boxes"
-                role="group"
-                aria-label={t("Verification code", "वेरिफ़िकेशन कोड")}
-              >
-                {digits.map((digit, index) => (
-                  <input
-                    key={index}
-                    ref={index === 0 ? firstDigit : undefined}
-                    aria-label={t("Digit ", "अंक ") + (index + 1)}
-                    autoFocus={index === 0}
-                    autoComplete={index === 0 ? "one-time-code" : "off"}
-                    inputMode="numeric"
-                    pattern="[0-9]"
-                    required
-                    value={digit}
-                    readOnly={!!busy}
-                    onFocus={(e) => e.target.select()}
-                    onClick={(e) => e.target.select()}
-                    onChange={(e) =>
-                      fillDigits(e.target, index, e.target.value)
-                    }
-                    onPaste={(e) => {
+            <div
+              className="otp-boxes"
+              role="group"
+              aria-label={t("Verification code", "वेरिफ़िकेशन कोड")}
+            >
+              {digits.map((digit, index) => (
+                <input
+                  key={index}
+                  ref={index === 0 ? firstDigit : undefined}
+                  aria-label={t("Digit ", "अंक ") + (index + 1)}
+                  autoFocus={index === 0}
+                  autoComplete={index === 0 ? "one-time-code" : "off"}
+                  inputMode="numeric"
+                  pattern="[0-9]"
+                  required
+                  value={digit}
+                  readOnly={!!busy}
+                  onFocus={(e) => e.target.select()}
+                  onClick={(e) => e.target.select()}
+                  onChange={(e) =>
+                    fillDigits(e.target, index, e.target.value)
+                  }
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    fillDigits(
+                      e.target,
+                      index,
+                      e.clipboardData.getData("text"),
+                    );
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Backspace" && !digit && index > 0) {
                       e.preventDefault();
-                      fillDigits(
-                        e.target,
-                        index,
-                        e.clipboardData.getData("text"),
-                      );
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Backspace" && !digit && index > 0) {
-                        e.preventDefault();
-                        fillDigits(e.target, index - 1, "");
-                      }
-                    }}
-                  />
-                ))}
-              </div>
-            </>
+                      fillDigits(e.target, index - 1, "");
+                    }
+                  }}
+                />
+              ))}
+            </div>
           ) : (
             <>
               <p>

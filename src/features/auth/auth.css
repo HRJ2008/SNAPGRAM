@@ -127,9 +127,6 @@
     right: calc(100% + 4px);
   }
 }
-.otp-email {
-  overflow-wrap: anywhere;
-}
 .otp-boxes {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
