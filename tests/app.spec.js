@@ -35,14 +35,18 @@ test.beforeEach(async ({ page }) => {
   await expect(button(page, "Agree and continue")).toBeVisible();
 });
 
-test("Downloads follows Accessibility and opens the download page", async ({ page }) => {
+test("Downloads follows Accessibility and opens the download page", async ({
+  page,
+}) => {
   const downloads = page.getByRole("link", { name: "Downloads" });
   await button(page, "Accessibility").focus();
   await page.keyboard.press("Tab");
   await expect(downloads).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/downloads$/);
-  await expect(page.getByRole("heading", { name: "Download Snapgram" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Download Snapgram" }),
+  ).toBeVisible();
 });
 
 test("keyboard, accessibility settings, language and persistence", async ({
@@ -278,7 +282,7 @@ test("bottom controls, chat menus and saved appearance", async ({ page }) => {
   expect((await button(page, "New chat").boundingBox()).y).toBeGreaterThan(
     page.viewportSize().height - 100,
   );
-  await button(page, "Chats menu").click();
+  await button(page, "Settings").click();
   await button(page, "Appearance").click();
   await button(page, "Light mode").click();
   await button(page, "Close").click();
@@ -287,7 +291,7 @@ test("bottom controls, chat menus and saved appearance", async ({ page }) => {
   await audit(page);
   await button(page, "Chat options").click();
   await page.keyboard.press("Escape");
-  await expect(button(page, "Chat details")).toHaveCount(0);
+  await expect(button(page, "Contact info")).toHaveCount(0);
   await button(page, "Settings").click();
   await button(page, "Appearance").click();
   await expect(button(page, "Light mode")).toHaveAttribute(
@@ -506,6 +510,164 @@ async function openOtpForm(
   return requests;
 }
 
+test("app lock covers chats on reload and validates the PIN", async ({
+  page,
+}) => {
+  await openChatFixture(page);
+  await button(page, "Chats menu").click();
+  await button(page, "App lock").click();
+  await page.getByLabel("6-digit PIN").fill("128432");
+  await page.getByLabel("Confirm PIN").fill("128432");
+  await button(page, "Set PIN and lock").click();
+  await expect(page.locator(".lock-screen")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".chat")).toHaveCount(0);
+  await page.getByLabel("6-digit PIN").fill("111111");
+  await button(page, "Unlock").click();
+  await expect(page.getByRole("alert")).toContainText("Incorrect PIN");
+  await page.getByLabel("6-digit PIN").fill("128432");
+  await button(page, "Unlock").click();
+  await expect(page.locator(".chat")).toBeVisible();
+  await button(page, "Chats menu").click();
+  await button(page, "Log out").click();
+  await expect(page.locator(".start")).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("snapgram:lock:local")),
+  ).toBeNull();
+});
+
+test("parallel startup, cached chats, menus, groups, stars and moderation", async ({
+  page,
+}) => {
+  await openOtpForm(page);
+  const message = {
+    id: 27,
+    body: "Hello Riya",
+    sender_id: "peer",
+    created_at: new Date().toISOString(),
+    chat_id: "one",
+  };
+  const rows = ["one", "two"].map((chat_id, i) => ({
+    chat_id,
+    activity: 2 - i,
+    peer: {
+      display_name: i ? "Tina" : "Asha",
+      snapgram_id: i ? "Tina_001" : "Asha_001",
+    },
+    last: i ? null : message,
+  }));
+  let historyLoads = 0;
+  const actions = [];
+  let starred = [];
+  let release;
+  const pause = new Promise((resolve) => (release = resolve));
+  let requested = false;
+  await page.route(
+    "https://snapgram.test/rest/v1/profiles**",
+    async (route) => {
+      await pause;
+      await route.fulfill({
+        json: [
+          { id: "test-user", display_name: "Riya", snapgram_id: "Riya_001" },
+        ],
+      });
+    },
+  );
+  await page.route("https://snapgram.test/rest/v1/chat_members**", (route) => {
+    requested = true;
+    const id = new URL(route.request().url()).searchParams.get("chat_id");
+    return route.fulfill({
+      json: id ? rows.filter((r) => id === "eq." + r.chat_id) : rows,
+    });
+  });
+  await page.route("https://snapgram.test/rest/v1/messages**", (route) => {
+    historyLoads++;
+    return route.fulfill({ json: [message] });
+  });
+  await page.route("https://snapgram.test/rest/v1/message_stars**", (route) => {
+    const req = route.request();
+    if (req.method() === "POST")
+      starred = req.postDataJSON().map((row) => ({ ...row, message }));
+    if (req.method() === "DELETE") starred = [];
+    return route.fulfill({ json: starred });
+  });
+  await page.route("https://snapgram.test/rest/v1/rpc/**", (route) => {
+    const req = route.request(),
+      body = req.postDataJSON();
+    if (req.url().endsWith("/create_chat_group")) {
+      rows.unshift({ chat_id: "group", group_name: body.title, activity: 4 });
+      return route.fulfill({ json: "group" });
+    }
+    if (req.url().endsWith("/group_contacts"))
+      return route.fulfill({ json: [] });
+    actions.push(body.action ?? body.reason);
+    return route.fulfill({ json: {} });
+  });
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await expect.poll(() => requested).toBeTruthy();
+  await expect(page.locator(".splash img")).toBeVisible();
+  await expect(page.locator("body")).toHaveText("");
+  release();
+  await expect(page.locator(".entry")).toHaveCount(2);
+  const menu = async (name) => {
+    await button(page, "Chats menu").click();
+    await button(page, name).click();
+  };
+  const option = async (name) => {
+    await button(page, "Chat options").click();
+    await button(page, name).click();
+  };
+  await menu("Mark all as read");
+  await menu("Select chats");
+  await page.locator(".entry").first().click();
+  await button(page, "Mark as read").click();
+  await page.locator(".entry").first().click();
+  await expect(page.locator(".bubble")).toContainText("Hello Riya");
+  await option("Close chat");
+  await page.locator(".entry").first().click();
+  await expect(page.locator(".bubble")).toBeVisible();
+  expect(historyLoads).toBe(1);
+  await option("Select messages");
+  await page.locator(".bubble").click();
+  await button(page, "Star messages").click();
+  await expect(page.getByText("Messages starred")).toBeVisible();
+  await menu("Starred messages");
+  await expect(page.getByRole("dialog")).toContainText("Hello Riya");
+  await button(page, "Remove star").click();
+  await expect(button(page, "Remove star")).toHaveCount(0);
+  await button(page, "Close").click();
+  await option("Mute notifications");
+  await option("Unmute notifications");
+  await option("Report");
+  await page.getByLabel("Reason").fill("Spam");
+  await button(page, "Send report").click();
+  await expect(page.getByRole("dialog")).toContainText("submitted");
+  await button(page, "Close").click();
+  await option("Block");
+  await button(page, "Block").click();
+  await button(page, "Unblock contact").click();
+  await menu("New group");
+  await page.getByLabel("Group name").fill("Weekend");
+  await page.getByRole("dialog").getByText("Asha", { exact: true }).click();
+  await page.getByRole("dialog").getByText("Tina", { exact: true }).click();
+  await button(page, "Create group (2)").click();
+  await expect(page.locator(".person")).toContainText("Weekend");
+  await option("Delete chat");
+  await button(page, "Delete chat").click();
+  await expect(page.locator(".entry")).toHaveCount(2);
+  expect(actions).toEqual([
+    "read_all",
+    "read",
+    "mute",
+    "unmute",
+    "Spam",
+    "block",
+    "unblock",
+    "delete",
+  ]);
+});
+
 test("first OTP login claims a username once and finds people by full username", async ({
   page,
 }) => {
@@ -559,7 +721,7 @@ test("first OTP login claims a username once and finds people by full username",
   await button(page, "Start chat").click();
   await expect(page.locator(".chat-head")).toContainText("Asha");
   await button(page, "Chat options").click();
-  await button(page, "Chat details").click();
+  await button(page, "Contact info").click();
   await expect(page.getByRole("dialog")).toContainText(otherId);
   await checkLayout(page);
 });

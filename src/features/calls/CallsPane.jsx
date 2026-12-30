@@ -23,8 +23,9 @@ export default function CallsPane({
   const term = filter.trim().replace(/^@/, "").toLowerCase();
   const matches = (name, username) =>
     [name, username].some((value) => value?.toLowerCase().includes(term));
-  const contacts = chats.filter(({ peer }) =>
-    matches(peer.display_name, peer.snapgram_id),
+  const contacts = chats.filter(
+    ({ peer, group_name, blocked }) =>
+      !group_name && !blocked && matches(peer.display_name, peer.snapgram_id),
   );
   const recent = calls.recent.filter((item) =>
     matches(item.name, item.username),

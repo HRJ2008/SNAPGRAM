@@ -23,6 +23,7 @@ import {
 import { useApp, IconButton } from "./ui";
 import { db } from "./lib/supabase";
 import { PrivacyPolicy, TermsOfService } from "./Legal";
+import { LockForm } from "./features/auth/AppLock";
 import Support from "./Support";
 
 export default function Panels({ stack, children, reset }) {
@@ -59,7 +60,14 @@ export default function Panels({ stack, children, reset }) {
     appearance: t("Appearance", "दिखावट"),
     profile: t("Profile", "प्रोफ़ाइल"),
     create: t("New chat", "नई चैट"),
-    info: t("Chat details", "चैट की जानकारी"),
+    info: t("Contact info", "संपर्क की जानकारी"),
+    group: t("New group", "नया ग्रुप"),
+    stars: t("Starred messages", "स्टार वाले मैसेज"),
+    lock: t("App lock", "ऐप लॉक"),
+    report: t("Report", "रिपोर्ट करें"),
+    block: t("Block", "ब्लॉक करें"),
+    delete: t("Delete chat", "चैट हटाएँ"),
+    leaveGroup: t("Leave group", "ग्रुप छोड़ें"),
     reset: t("Reset chats", "चैट रीसेट करें"),
   };
   function row(name, Icon) {
@@ -182,6 +190,7 @@ export default function Panels({ stack, children, reset }) {
               </p>
             </>
           )}
+          {page === "lock" && <LockForm />}
           {page === "support" && <Support />}
           {page === "privacy" && <PrivacyPolicy />}
           {page === "terms" && <TermsOfService />}

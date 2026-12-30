@@ -59,7 +59,12 @@ create publication supabase_realtime;
     priorChat,
   ]);
   await db.exec("reset role");
-  for (const file of ["0008_usernames", "0009_retire_numeric_ids","0010_direct_calls"])
+  for (const file of [
+    "0008_usernames",
+    "0009_retire_numeric_ids",
+    "0010_direct_calls",
+    "0011_conversations",
+  ])
     await db.exec(
       await readFile("supabase/migrations/" + file + ".sql", "utf8"),
     );
@@ -70,6 +75,9 @@ create publication supabase_realtime;
     "claim_username('A','User_001')",
     "start_chat_by_id('User_001')",
     "signal_call(gen_random_uuid(),gen_random_uuid(),'end',false)",
+    "manage_chats('{}','read_all')",
+    "create_chat_group('Test','{}')",
+    "report_chat(gen_random_uuid(),'Test')",
   ])
     await assert.rejects(sql("select * from " + fn), /permission denied/);
   const claim = (name, code) =>
@@ -126,15 +134,22 @@ create publication supabase_realtime;
   await assert.rejects(chat("User_001"), /Invalid/);
   await assert.rejects(chat("99999999"), /Invalid/);
   const [{ id }] = await chat(longId.toLowerCase());
-  const call = (action,sdp=null) => sql(
-    "select signal_call($1,gen_random_uuid(),$2,true,$3)",[id,action,sdp]);
+  const call = (action, sdp = null) =>
+    sql("select signal_call($1,gen_random_uuid(),$2,true,$3)", [
+      id,
+      action,
+      sdp,
+    ]);
   await assert.rejects(call("unknown"), /Invalid/);
-  await assert.rejects(call("answer","invalid"), /Invalid/);
-  await call("offer","v=0");
-  await assert.rejects(call("offer","v=0"),/Wait/);
-  await assert.rejects(sql("insert into realtime.messages(topic) values ('calls:test')"), /permission denied/);
-  await sql("select set_config('realtime.topic',$1,false)", ["calls:"+b]);
-  assert.equal((await sql("select * from realtime.messages")).length,0);
+  await assert.rejects(call("answer", "invalid"), /Invalid/);
+  await call("offer", "v=0");
+  await assert.rejects(call("offer", "v=0"), /Wait/);
+  await assert.rejects(
+    sql("insert into realtime.messages(topic) values ('calls:test')"),
+    /permission denied/,
+  );
+  await sql("select set_config('realtime.topic',$1,false)", ["calls:" + b]);
+  assert.equal((await sql("select * from realtime.messages")).length, 0);
   const [{ id: mid }] = await sql(
     "insert into messages(chat_id,body) values($1,'hello') returning *",
     [id],
@@ -152,7 +167,7 @@ create publication supabase_realtime;
   );
   await login(c);
   await assert.rejects(call("end"), /membership required/);
-  assert.equal((await sql("select * from realtime.messages")).length,0);
+  assert.equal((await sql("select * from realtime.messages")).length, 0);
   for (const table of ["messages", "chats", "chat_members"])
     assert.equal((await sql("select * from " + table)).length, 0);
   await assert.rejects(
@@ -170,10 +185,10 @@ create publication supabase_realtime;
   await sql("select mark_read($1,$2)", [id, mid]);
   await login(b);
   const [ring] = await sql("select * from realtime.messages");
-  assert.equal(ring.topic,"calls:"+b);
-  assert.equal(ring.private,true);
-  assert.equal(ring.payload.name,"A");
-  assert.equal(ring.payload.chat,id);
+  assert.equal(ring.topic, "calls:" + b);
+  assert.equal(ring.private, true);
+  assert.equal(ring.payload.name, "A");
+  assert.equal(ring.payload.chat, id);
   assert.equal((await chat("USER_001"))[0].id, id);
   assert.equal((await sql("select * from messages"))[0].sender_id, a);
   assert.equal((await sql("select * from profiles")).length, 2);
@@ -184,4 +199,64 @@ create publication supabase_realtime;
   assert.equal((await sql("select unread from chat_members"))[0].unread, true);
   await sql("select mark_read($1,$2)", [id, mid]);
   assert.equal((await sql("select unread from chat_members"))[0].unread, false);
+  const manage = (action, target = id) =>
+    sql("select manage_chats(array[$1::uuid],$2)", [target, action]);
+  await sql(
+    "insert into message_stars(message_id) values($1) on conflict(user_id,message_id) do nothing",
+    [mid],
+  );
+  await sql("select report_chat($1,'spam')", [id]);
+  await assert.rejects(
+    sql("select * from private.chat_reports"),
+    /permission denied/,
+  );
+  await manage("block");
+  await login(a);
+  assert.equal((await sql("select * from message_stars")).length, 0);
+  await assert.rejects(call("offer", "v=0"), /unavailable/);
+  await assert.rejects(
+    sql("insert into messages(chat_id,body) values($1,'blocked')", [id]),
+    /unavailable/,
+  );
+  await login(b);
+  await manage("unblock");
+  await manage("delete");
+  assert.equal((await sql("select * from messages")).length, 0);
+  assert.equal((await sql("select * from message_stars")).length, 0);
+  await assert.rejects(
+    sql("insert into message_stars(message_id) values($1)", [mid]),
+    /row-level/,
+  );
+  await login(a);
+  assert.equal((await sql("select * from messages")).length, 1);
+  await sql("insert into messages(chat_id,body) values($1,'new')", [id]);
+  const [{ id: second }] = await chat("FirstUser");
+  const [{ gid }] = await sql(
+    "select create_chat_group('Weekend',array[$1,$2]::uuid[]) gid",
+    [id, second],
+  );
+  await sql("insert into messages(chat_id,body) values($1,'group')", [gid]);
+  await login(c);
+  assert.deepEqual(await sql("select * from group_contacts($1)", [gid]), []);
+  await assert.rejects(
+    sql("select report_chat($1,'spam')", [gid]),
+    /membership/,
+  );
+  await assert.rejects(
+    sql("select create_chat_group('Spam',array[$1,$2]::uuid[])", [id, second]),
+    /unavailable/,
+  );
+  await login(b);
+  assert.equal(
+    (await sql("select * from group_contacts($1)", [gid])).length,
+    3,
+  );
+  assert.deepEqual(await sql("select body from messages order by id"), [
+    { body: "new" },
+    { body: "group" },
+  ]);
+  await manage("read_all");
+  assert.deepEqual(await sql("select * from chat_members where unread"), []);
+  await manage("leave", gid);
+  assert.deepEqual(await sql("select body from messages"), [{ body: "new" }]);
 });

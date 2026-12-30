@@ -5,8 +5,16 @@ import {
   Search,
   Monitor,
   Phone,
-  SunMoon,
-  Headphones,
+  Users,
+  Star,
+  ListChecks,
+  CheckCheck,
+  LockKeyhole,
+  LogOut,
+  X,
+  BellOff,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 import { useApp, Brand, IconButton, Avatar } from "../../ui";
 import { db } from "../../lib/supabase";
@@ -18,6 +26,8 @@ import CallsPane from "../calls/CallsPane";
 export default function ChatList({
   profile,
   calls,
+  cache,
+  onChange,
   chats,
   select,
   selected,
@@ -27,9 +37,22 @@ export default function ChatList({
   loaded,
   create,
 }) {
-  const { open, t, settings } = useApp();
+  const { open, t, settings, leave } = useApp();
   const [filter, setFilter] = useState("");
   const [unread, setUnread] = useState(false);
+  const [checked, setChecked] = useState(null);
+  function toggle(id) {
+    setChecked((prev) =>
+      prev.includes(id)
+        ? prev.filter((i) => i !== id)
+        : prev.length < 100
+          ? [...prev, id]
+          : prev,
+    );
+  }
+  async function bulk(action) {
+    if (await onChange(action, checked)) setChecked(null);
+  }
   const [showCalls, setShowCalls] = useState(false);
   useEffect(() => {
     setShowCalls(false);
@@ -97,18 +120,24 @@ export default function ChatList({
                 <MoreActions
                   label={t("Chats menu", "चैट मेन्यू")}
                   items={[
-                    [Phone, t("Calls", "कॉल"), () => setShowCalls(true)],
+                    [Users, t("New group", "नया ग्रुप"), () => open("group")],
                     [
-                      SunMoon,
-                      t("Appearance", "दिखावट"),
-                      () => open("appearance"),
+                      Star,
+                      t("Starred messages", "स्टार वाले मैसेज"),
+                      () => open("stars"),
                     ],
-                    [Settings, t("Settings", "सेटिंग्स"), () => open("settings")],
                     [
-                      Headphones,
-                      t("Contact support", "सपोर्ट से संपर्क करें"),
-                      () => open("support"),
+                      ListChecks,
+                      t("Select chats", "चैट चुनें"),
+                      () => setChecked([]),
                     ],
+                    [
+                      CheckCheck,
+                      t("Mark all as read", "सभी को पढ़ा मानें"),
+                      () => onChange("read_all"),
+                    ],
+                    [LockKeyhole, t("App lock", "ऐप लॉक"), () => open("lock")],
+                    [LogOut, t("Log out", "लॉग आउट"), leave],
                   ]}
                 />
               </div>
@@ -122,17 +151,40 @@ export default function ChatList({
                   aria-label={t("Search chats", "चैट खोजें")}
                 />
               </label>
-              <div className="filters">
-                {[false, true].map((v) => (
-                  <button
-                    key={String(v)}
-                    aria-pressed={v === unread}
-                    onClick={() => setUnread(v)}
-                  >
-                    {v ? t("Unread", "बिना पढ़े") : t("All", "सभी")}
-                  </button>
-                ))}
-              </div>
+              {checked ? (
+                <div className="selection">
+                  <IconButton
+                    icon={X}
+                    label={t("Cancel selection", "चयन हटाएँ")}
+                    onClick={() => setChecked(null)}
+                  />
+                  <strong>{checked.length}</strong>
+                  <IconButton
+                    icon={CheckCheck}
+                    disabled={!checked.length}
+                    label={t("Mark as read", "पढ़ा मानें")}
+                    onClick={() => bulk("read")}
+                  />
+                  <IconButton
+                    icon={BellOff}
+                    disabled={!checked.length}
+                    label={t("Mute notifications", "नोटिफ़िकेशन म्यूट करें")}
+                    onClick={() => bulk("mute")}
+                  />
+                </div>
+              ) : (
+                <div className="filters">
+                  {[false, true].map((v) => (
+                    <button
+                      key={String(v)}
+                      aria-pressed={v === unread}
+                      onClick={() => setUnread(v)}
+                    >
+                      {v ? t("Unread", "बिना पढ़े") : t("All", "सभी")}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <nav className="chat-list" aria-label={t("Conversations", "चैट")}>
               {lookup && (
@@ -154,8 +206,25 @@ export default function ChatList({
                     className="entry"
                     key={c.chat_id}
                     aria-current={c.chat_id === selected}
-                    onClick={() => select(c.chat_id)}
+                    aria-pressed={
+                      checked ? checked.includes(c.chat_id) : undefined
+                    }
+                    onPointerEnter={
+                      db && !checked ? () => cache.warm(c) : undefined
+                    }
+                    onPointerLeave={cache.cancel}
+                    onFocus={db && !checked ? () => cache.warm(c) : undefined}
+                    onBlur={cache.cancel}
+                    onClick={() =>
+                      checked ? toggle(c.chat_id) : select(c.chat_id)
+                    }
                   >
+                    {checked &&
+                      (checked.includes(c.chat_id) ? (
+                        <CheckCircle2 size={18} />
+                      ) : (
+                        <Circle size={18} />
+                      ))}
                     <Avatar name={c.peer.icon || c.peer.display_name} />
                     <span className="cell">
                       <strong>{c.peer.display_name}</strong>
@@ -175,7 +244,10 @@ export default function ChatList({
                               day: "numeric",
                               month: "short",
                             }))}
-                      {c.unread && (
+                      {c.muted && (
+                        <BellOff size={15} aria-label={t("Muted", "म्यूट")} />
+                      )}
+                      {c.unread && !c.muted && (
                         <span
                           className="unread"
                           role="img"
@@ -189,7 +261,7 @@ export default function ChatList({
               {!lookup && !results.length && (
                 <p className="empty">
                   {!loaded
-                    ? t("Loading chats…", "चैट लोड हो रही हैं…")
+                    ? null
                     : term
                       ? t(
                           "No matches in loaded chats",

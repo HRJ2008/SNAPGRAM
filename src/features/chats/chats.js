@@ -1,15 +1,21 @@
 import { db, query } from "../../lib/supabase.js";
 export const pageSize = 40;
 const fields =
-  "chat_id, activity, unread, peer:profiles!peer_id(snapgram_id,display_name,about), last:messages!last_message_id(id,body,created_at,sender_id)";
-export function inbox(before, chatId) {
+  "chat_id, activity, unread, muted, blocked, hidden, cleared_through, group_name, peer:profiles!peer_id(snapgram_id,display_name,about), last:messages!last_message_id(id,body,created_at,sender_id)";
+export async function inbox(before, chatId, after) {
   let req = db
     .from("chat_members")
     .select(fields)
     .order("activity", { ascending: false });
   if (before) req = req.lt("activity", before);
   if (chatId) req = req.eq("chat_id", chatId);
-  return query(req.limit(pageSize));
+  else req = req.eq("hidden", false);
+  if (after != null) req = req.gt("activity", after);
+  return (await query(req.limit(pageSize))).map((row) =>
+    row.group_name
+      ? { ...row, peer: { display_name: row.group_name, icon: "👥" } }
+      : row,
+  );
 }
 export function mergeChats(old, changes) {
   const index = new Map(old.map((c) => [c.chat_id, c]));

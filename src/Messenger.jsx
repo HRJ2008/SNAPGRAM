@@ -5,7 +5,7 @@ import {
   startChat,
   validUsername,
 } from "./features/contacts/contacts";
-import ProfileSetup from "./features/contacts/ProfileSetup";
+
 import { useApp, read, save, Avatar } from "./ui";
 import {
   samples,
@@ -19,35 +19,50 @@ import ChatList from "./features/chats/ChatList";
 import ChatView from "./features/chats/ChatView";
 import { useCalls } from "./features/calls/useCalls";
 import CallDialog from "./features/calls/CallDialog";
+import { recentPages } from "./features/messages/recent";
+import ConversationPanels from "./features/chats/ConversationPanels";
+import { manage } from "./features/chats/actions";
 import Panels from "./Panels";
 
-export default function Messenger({ stack }) {
-  if (!db) return <Inbox stack={stack} />;
-  return (
-    <ProfileSetup>
-      {(profile) => <Inbox stack={stack} initialProfile={profile} />}
-    </ProfileSetup>
-  );
-}
-
-function Inbox({ stack, initialProfile }) {
+export default function Messenger({ stack, initialProfile, initial }) {
   const { user, t, close, open, settings } = useApp();
   const calls = useCalls(user.id);
+  const [cache] = useState(() => recentPages());
+  useEffect(() => {
+    if (!db) return;
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 250));
+    const token = idle(() => cache.warm(initial?.find((c) => c.last)));
+    return () => {
+      (window.cancelIdleCallback || clearTimeout)(token);
+      cache.clear();
+    };
+  }, [cache]);
   const [data, setData] = useState(() =>
-    db ? { profile: initialProfile, chats: [] } : read("demo", samples(t)),
+    db
+      ? { profile: initialProfile, chats: initial ?? [] }
+      : read("demo", samples(t)),
   );
   const { profile, chats } = data;
+  const byId = useRef(new Map());
+  useEffect(() => {
+    byId.current = new Map(chats.map((c) => [c.chat_id, c]));
+  }, [chats]);
   const [selected, select] = useState(() =>
     !db && matchMedia("(min-width: 761px)").matches ? chats[0]?.chat_id : null,
   );
+  const [feedback, notify] = useState("");
   const [error, setError] = useState(false);
   const [revision, retry] = useState(0);
-  const [more, setMore] = useState(false);
-  const [loaded, setLoaded] = useState(!db);
+  const [more, setMore] = useState(initial?.length === pageSize);
+  const [loaded, setLoaded] = useState(!db || !!initial);
   const [paging, setPaging] = useState(false);
   const [storageWarning, setWarning] = useState(false);
   const chat = chats.find((c) => c.chat_id === selected);
   const drafts = useRef(new Map());
+  const activeChat = useRef(selected);
+  useEffect(() => {
+    activeChat.current = selected;
+  }, [selected]);
   const page = stack.at(-1);
   function local(next) {
     if (!save("demo", next)) {
@@ -57,7 +72,15 @@ function Inbox({ stack, initialProfile }) {
     setData(next);
   }
   function merge(rows) {
-    setData((d) => ({ ...d, chats: mergeChats(d.chats, rows) }));
+    for (const row of rows)
+      if (row.hidden) {
+        cache.remove(row.chat_id);
+        drafts.current.delete(row.chat_id);
+      }
+    setData((d) => ({
+      ...d,
+      chats: mergeChats(d.chats, rows).filter((c) => !c.hidden),
+    }));
   }
   useEffect(() => {
     if (!db) {
@@ -73,19 +96,21 @@ function Inbox({ stack, initialProfile }) {
     let ready = false;
     // Coalesce bursts into a single targeted lookup per changed conversation.
     const pending = new Map();
-    async function load() {
+    async function load(after) {
       try {
-        const rows = await inbox();
+        const rows = await inbox(null, null, after);
         if (!active) return;
         merge(rows);
         setLoaded(true);
-        setMore(rows.length === pageSize);
+        if (after == null || rows.length === pageSize)
+          setMore(rows.length === pageSize);
         if (ready) setError(false);
       } catch {
         if (active) setError(true);
       }
     }
-    load();
+    let first = true;
+    if (!initial || revision) load();
     const channel = db
       .channel("inbox:" + user.id)
       .on(
@@ -98,12 +123,47 @@ function Inbox({ stack, initialProfile }) {
         },
         async ({ new: row }) => {
           if (!active || !row.chat_id) return;
+          if (row.hidden) {
+            merge([row]);
+            return;
+          }
+          // Read receipts, mute and block events already contain all modified fields.
+          const known = byId.current.get(row.chat_id);
+          if (
+            known &&
+            row.activity === known.activity &&
+            (known.last?.id ?? null) === row.last_message_id
+          ) {
+            if (
+              known.unread !== row.unread ||
+              known.muted !== row.muted ||
+              known.blocked !== row.blocked
+            )
+              merge([
+                {
+                  ...known,
+                  unread: row.unread,
+                  muted: row.muted,
+                  blocked: row.blocked,
+                },
+              ]);
+            return;
+          }
           if (pending.has(row.chat_id)) return;
           const timer = setTimeout(async () => {
             pending.delete(row.chat_id);
             try {
               const rows = await inbox(null, row.chat_id);
-              if (active) merge(rows);
+              if (active) {
+                merge(rows);
+                if (
+                  rows[0] &&
+                  !rows[0].hidden &&
+                  row.chat_id !== activeChat.current &&
+                  cache.frequent(row.chat_id)
+                )
+                  cache.warm(rows[0]);
+              }
             } catch {
               if (active) setError(true);
             }
@@ -115,7 +175,9 @@ function Inbox({ stack, initialProfile }) {
         if (!active) return;
         if (status === "SUBSCRIBED") {
           ready = true;
-          load();
+          if (!first) load();
+          else if (initial && !revision) load(initial[0]?.activity ?? 0);
+          first = false;
         } else {
           ready = false;
           setError(true);
@@ -139,7 +201,7 @@ function Inbox({ stack, initialProfile }) {
   async function loadMore() {
     setPaging(true);
     try {
-      const rows = await inbox(chats.at(-1).activity);
+      const rows = await inbox(chats.at(-1)?.activity);
       merge(rows);
       setMore(rows.length === pageSize);
     } catch {
@@ -152,7 +214,11 @@ function Inbox({ stack, initialProfile }) {
     let id;
     if (db) {
       id = await startChat(value);
-      const rows = await inbox(null, id);
+      let rows = await inbox(null, id);
+      if (rows[0]?.hidden) {
+        await manage([id], "reopen");
+        rows = await inbox(null, id);
+      }
       if (!rows.length) throw new Error();
       merge(rows);
     } else {
@@ -175,6 +241,52 @@ function Inbox({ stack, initialProfile }) {
     } else local({ profile: changes, chats });
     close();
   }
+  async function applyAction(action, ids = []) {
+    const targets = new Set(ids);
+    const remove = action === "delete" || action === "leave";
+    const updateRows = (rows) =>
+      rows
+        .filter((row) => !(remove && targets.has(row.chat_id)))
+        .map((row) => {
+          if (action !== "read_all" && !targets.has(row.chat_id)) return row;
+          if (action === "read_all" || action === "read")
+            return { ...row, unread: false };
+          if (action === "mute" || action === "unmute")
+            return { ...row, muted: action === "mute" };
+          if (action === "block" || action === "unblock")
+            return { ...row, blocked: action === "block" };
+          return row;
+        });
+    try {
+      if (db) {
+        await manage(ids, action);
+        setData((old) => ({ ...old, chats: updateRows(old.chats) }));
+      } else local({ ...data, chats: updateRows(chats) });
+      if (remove) {
+        for (const id of ids) {
+          cache.remove(id);
+          drafts.current.delete(id);
+        }
+        if (targets.has(selected)) select(null);
+      }
+      if (action === "read_all")
+        notify(t("All chats marked as read", "सभी चैट पढ़ी गईं"));
+      return true;
+    } catch {
+      notify(
+        t(
+          "Could not update chats. Try again.",
+          "चैट अपडेट नहीं हुई। फिर कोशिश करें।",
+        ),
+      );
+      return false;
+    }
+  }
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => notify(""), 3000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
   function reset() {
     const fresh = samples(t);
     if (!save("demo", fresh)) {
@@ -196,7 +308,9 @@ function Inbox({ stack, initialProfile }) {
         <ChatList
           {...{
             profile,
+            cache,
             calls,
+            onChange: applyAction,
             chats,
             select,
             selected,
@@ -217,6 +331,11 @@ function Inbox({ stack, initialProfile }) {
           </button>
         )}
       </aside>
+      {feedback && (
+        <button className="toast" onClick={() => notify("")}>
+          {feedback}
+        </button>
+      )}
       {storageWarning && (
         <button
           className="toast"
@@ -232,7 +351,9 @@ function Inbox({ stack, initialProfile }) {
       )}
       {chat ? (
         <ChatView
-          key={chat.chat_id}
+          key={chat.chat_id + ":" + (chat.cleared_through ?? 0)}
+          cache={cache}
+          onChange={applyAction}
           chat={chat}
           calls={calls}
           drafts={drafts.current}
@@ -243,7 +364,7 @@ function Inbox({ stack, initialProfile }) {
         />
       ) : (
         <section className="empty welcome-chat">
-          <img alt="" src="/globe.png" />
+          <img alt="" src="/globe.png" loading="lazy" decoding="async" />
           <h2>{t("Your conversations", "आपकी चैट")}</h2>
           <p>
             {t(
@@ -270,7 +391,22 @@ function Inbox({ stack, initialProfile }) {
         {page === "create" && (
           <NewChat create={create} ownId={profile.snapgram_id} />
         )}
-        {page === "info" && chat && (
+        <ConversationPanels
+          cache={cache}
+          page={page}
+          chats={chats}
+          chat={chat}
+          more={more}
+          paging={paging}
+          loadMore={loadMore}
+          onGroup={async (id) => {
+            merge(await inbox(null, id));
+            select(id);
+            close();
+          }}
+          onChange={applyAction}
+        />
+        {page === "info" && chat && !chat.group_name && (
           <div className="stack">
             <Avatar name={chat.peer.icon || chat.peer.display_name} />
             <h3>{chat.peer.display_name}</h3>

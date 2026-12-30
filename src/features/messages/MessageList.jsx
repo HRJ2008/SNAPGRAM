@@ -1,6 +1,12 @@
 import { useLayoutEffect, useRef, Fragment } from "react";
 import { useApp } from "../../ui";
-export default function MessageList({ history, search }) {
+export default function MessageList({
+  history,
+  search,
+  checked,
+  toggle,
+  members,
+}) {
   const { user, t, settings } = useApp();
   const { list, more, earlier, status, retry } = history;
   const view = useRef(null);
@@ -50,7 +56,7 @@ export default function MessageList({ history, search }) {
       {!rows.length && (
         <div className="empty">
           {status === "loading"
-            ? t("Loading…", "लोड हो रहा है…")
+            ? null
             : search
               ? t("No matches in loaded messages", "लोड किए मैसेज में कुछ नहीं मिला")
               : status === "ready"
@@ -70,6 +76,7 @@ export default function MessageList({ history, search }) {
           const single =
             settings.emoji &&
             /^\p{Extended_Pictographic}\uFE0F?$/u.test(m.body);
+          const Bubble = checked ? "button" : "div";
           return (
             <Fragment key={m.id}>
               {(!i ||
@@ -82,7 +89,16 @@ export default function MessageList({ history, search }) {
                       })}
                 </div>
               )}
-              <div className={"bubble" + (mine ? " mine" : "")}>
+              <Bubble
+                className={"bubble" + (mine ? " mine" : "")}
+                aria-pressed={checked ? checked.includes(m.id) : undefined}
+                onClick={checked ? () => toggle(m.id) : undefined}
+              >
+                {members && !mine && (
+                  <strong className="author">
+                    {members[m.sender_id] || t("Member", "सदस्य")}
+                  </strong>
+                )}
                 {mine && <span className="sr">{t("You", "आप")}</span>}
                 <span dir="auto" className={single ? "single" : ""}>
                   {m.body}
@@ -93,7 +109,7 @@ export default function MessageList({ history, search }) {
                     minute: "2-digit",
                   })}
                 </time>
-              </div>
+              </Bubble>
             </Fragment>
           );
         })}

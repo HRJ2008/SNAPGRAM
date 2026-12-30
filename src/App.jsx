@@ -14,8 +14,27 @@ import { useSession } from "./features/auth/AuthProvider";
 import AuthForm from "./features/auth/AuthForm";
 import { initializeNativeAuth } from "./features/auth/nativeAuth";
 import { isAndroid } from "./lib/platform";
+import { LockGate, forgetLock } from "./features/auth/AppLock";
+import ProfileSetup from "./features/contacts/ProfileSetup";
 import Panels from "./Panels";
-const Messenger = lazy(() => import("./Messenger"));
+const loadMessenger = () => import("./Messenger");
+const Messenger = lazy(loadMessenger);
+function Workspace({ stack, pending, loading }) {
+  useEffect(() => {
+    loadMessenger().catch(() => {});
+  }, []);
+  const renderInbox = (profile, initial) => (
+    <Suspense fallback={loading}>
+      <Messenger stack={stack} initialProfile={profile} initial={initial} />
+    </Suspense>
+  );
+  if (!db) return pending || renderInbox();
+  return (
+    <ProfileSetup pending={pending} loading={loading}>
+      {renderInbox}
+    </ProfileSetup>
+  );
+}
 const defaults = {
   lang: "en",
   theme: "night",
@@ -76,6 +95,7 @@ export default function App() {
         return;
       }
     }
+    forgetLock(user?.id);
     setAuth(false);
     setUser(null);
     close();
@@ -83,7 +103,9 @@ export default function App() {
   useEffect(() => {
     const timer = setTimeout(
       () => setSplash(false),
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0
+        : Math.max(0, 1000 - performance.now()),
     );
     return () => clearTimeout(timer);
   }, []);
@@ -109,11 +131,11 @@ export default function App() {
     if (!user) close();
   }, [user?.id]);
   const loading = (
-    <div className="splash" role="status">
-      <img src="/snapgram.png" srcSet="/snapgram@2x.webp 2x" alt="Snapgram" />
+    <div className="splash">
+      <img src="/snapgram.png" alt="Snapgram" />
     </div>
   );
-  if (splash || user === undefined) return loading;
+  if (user === undefined || (!user && splash)) return loading;
   return (
     <Context.Provider
       value={{ t, open, close, back, user, leave, settings, change }}
@@ -124,9 +146,13 @@ export default function App() {
         </button>
       )}
       {user ? (
-        <Suspense fallback={loading}>
-          <Messenger key={user.id} stack={stack} />
-        </Suspense>
+        <LockGate key={user.id} pending={splash && loading}>
+          <Workspace
+            stack={stack}
+            pending={splash && loading}
+            loading={loading}
+          />
+        </LockGate>
       ) : (
         <div className="welcome">
           <header className="mast">

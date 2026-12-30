@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { inbox } from "../chats/chats";
 import { useApp, Brand } from "../../ui";
 import {
   completeProfile,
@@ -8,18 +9,20 @@ import {
   usernameHint,
 } from "./contacts";
 
-export default function ProfileSetup({ children }) {
+export default function ProfileSetup({ children, pending, loading }) {
   const { user, leave, t } = useApp();
+  const [initial, setInitial] = useState(null);
   const [profile, setProfile] = useState(null);
   const [failed, setFailed] = useState(false);
   const [revision, retry] = useState(0);
   useEffect(() => {
     let active = true;
-    getProfile(user.id)
-      .then((row) => {
+    Promise.all([getProfile(user.id), inbox().catch(() => null)])
+      .then(([row, rows]) => {
         if (!active) return;
         // A removed account can still have a cached browser session.
         if (!row) return leave();
+        setInitial(rows);
         setProfile(row);
       })
       .catch(() => {
@@ -30,7 +33,8 @@ export default function ProfileSetup({ children }) {
     };
   }, [user.id, revision]);
 
-  if (validUsername(profile?.snapgram_id)) return children(profile);
+  if (pending || (!failed && !profile)) return loading;
+  if (validUsername(profile?.snapgram_id)) return children(profile, initial);
   return (
     <div className="welcome">
       <header className="mast">
@@ -55,10 +59,8 @@ export default function ProfileSetup({ children }) {
               {t("Retry", "फिर कोशिश करें")}
             </button>
           </div>
-        ) : profile ? (
-          <SetupForm profile={profile} onSave={setProfile} />
         ) : (
-          <p role="status">{t("Loading profile…", "प्रोफ़ाइल लोड हो रही है…")}</p>
+          <SetupForm profile={profile} onSave={setProfile} />
         )}
       </main>
     </div>

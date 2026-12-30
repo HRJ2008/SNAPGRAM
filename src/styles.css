@@ -180,6 +180,7 @@ a {
   flex: none;
 }
 .splash {
+  background: white;
   height: 100dvh;
   display: grid;
   place-items: center;
@@ -190,8 +191,7 @@ a {
   border-radius: 23%;
 }
 .splash img {
-  width: min(55vmin, 256px);
-  animation: pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+  width: min(28vmin, 112px);
 }
 @keyframes pop {
   from {
@@ -757,6 +757,47 @@ body:has(dialog[open]) {
   padding: 10px 20px 18px;
   gap: 8px;
 }
+.lock-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.lock-screen section {
+  width: min(100%, 360px);
+}
+.lock-screen svg {
+  color: var(--green);
+}
+.selection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  padding: 4px 8px;
+}
+.selection strong {
+  margin-right: auto;
+}
+button.bubble {
+  display: block;
+  text-align: left;
+}
+.bubble[aria-pressed="true"],
+.entry[aria-pressed="true"] {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.author {
+  display: block;
+  color: var(--green);
+  font-size: 0.84rem;
+}
+.star-content {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
 .more-actions {
   position: relative;
   flex: none;
@@ -770,8 +811,8 @@ body:has(dialog[open]) {
   right: 0;
   z-index: 3;
   padding: 6px;
-  width: min(220px, 80vw);
-  max-height: calc(100dvh - 100px);
+  width: min(244px, 86vw);
+  max-height: calc(100dvh - 96px);
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -783,9 +824,15 @@ body:has(dialog[open]) {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px;
+  padding: 10px 12px;
   text-align: left;
   border-radius: 10px;
+}
+.chat-head .action-list button:nth-last-child(-n + 3) {
+  color: #c33236;
+}
+[data-theme="night"] .chat-head .action-list button:nth-last-child(-n + 3) {
+  color: #ff9696;
 }
 .action-list button:hover {
   background: var(--soft);
@@ -940,7 +987,9 @@ body:has(dialog[open]) {
   background-image:
     radial-gradient(circle, var(--accent-dot) 1.4px, transparent 1.7px),
     radial-gradient(circle, var(--dot) 1px, transparent 1.25px);
-  background-size: 80px 80px, 20px 20px;
+  background-size:
+    80px 80px,
+    20px 20px;
 }
 .welcome-chat h2 {
   color: var(--ink);
@@ -1039,11 +1088,12 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 .composer {
-  padding: 14px max(4%, calc((100% - 930px) / 2)) 23px;
+  padding: 6px max(3%, calc((100% - 900px) / 2))
+    max(9px, env(safe-area-inset-bottom));
 }
 .compose-row {
   position: relative;
-  padding: 8px 10px;
+  padding: 4px 7px;
   background: var(--surface);
   border-radius: 28px;
   border: 1px solid var(--line);
@@ -1052,8 +1102,12 @@ body:has(dialog[open]) {
 .compose-row .icon {
   color: var(--muted);
 }
+.compose-row:focus-within {
+  border-color: var(--green);
+}
 .compose-row textarea {
-  padding: 10px 4px;
+  padding: 7px 4px;
+  outline: none;
   background: none;
   border: none;
   border-radius: 6px;
@@ -1065,8 +1119,8 @@ body:has(dialog[open]) {
 .send {
   background: var(--action);
   color: white;
-  width: 45px;
-  height: 45px;
+  width: 40px;
+  height: 40px;
 }
 .picker {
   position: absolute;
@@ -1222,11 +1276,11 @@ body:has(dialog[open]) {
     font-size: 0.72rem;
   }
   .composer {
-    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    padding: 5px 9px max(7px, env(safe-area-inset-bottom));
   }
   .compose-row {
     gap: 3px;
-    padding: 5px;
+    padding: 3px 5px;
   }
   .bubble {
     max-width: 90%;

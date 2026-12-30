@@ -2,9 +2,12 @@ import { useEffect, useState, useCallback } from "react";
 import { db, query } from "../../lib/supabase";
 import { history, historySize, mergeMessages } from "./messages";
 
-export function useRealtimeMessages(chat) {
-  const [list, setList] = useState([]);
-  const [status, setStatus] = useState("loading");
+export function useRealtimeMessages(chat, cache) {
+  const [list, setList] = useState(() => cache.peek(chat.chat_id) ?? []);
+  useEffect(() => {
+    if (db && list.length) cache.put(chat.chat_id, list);
+  }, [list]);
+  const [status, setStatus] = useState(list.length ? "ready" : "loading");
   const [more, setMore] = useState(false);
   const [revision, setRevision] = useState(0);
   const id = chat.chat_id;
@@ -31,10 +34,10 @@ export function useRealtimeMessages(chat) {
     let active = true;
     let failed = false;
     let generation = 0;
-    async function reload() {
+    async function reload(force = false) {
       const current = ++generation;
       try {
-        const page = await history(id);
+        const page = await cache.load(chat, force);
         if (!active || current !== generation) return;
         // After a long disconnect, discard disjoint history so paging can fill the gap.
         setList((old) => {
@@ -53,6 +56,9 @@ export function useRealtimeMessages(chat) {
         if (active) setStatus("error");
       }
     }
+    let subscribed = false;
+    cache.visit(id);
+    cache.cancel();
     const channel = db
       .channel("history:" + id)
       .on(
@@ -71,18 +77,35 @@ export function useRealtimeMessages(chat) {
         if (!active) return;
         if (state === "SUBSCRIBED") {
           failed = false;
-          reload();
+          if (subscribed) reload(true);
+          subscribed = true;
         } else {
           failed = true;
           setStatus("error");
         }
       });
-    reload();
+    reload(revision > 0);
     return () => {
       active = false;
       db.removeChannel(channel);
     };
   }, [id, revision, append]);
+  useEffect(() => {
+    if (!db || !chat.last || status !== "ready" || latest >= chat.last.id)
+      return;
+    let active = true;
+    cache
+      .load(chat)
+      .then((rows) => {
+        if (active) setList((old) => mergeMessages(old, rows));
+      })
+      .catch(() => {
+        if (active) setStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [chat.last?.id, status, latest]);
   async function earlier() {
     setStatus("paging");
     try {
