@@ -31,7 +31,7 @@ export default function Messenger({ stack }) {
 }
 
 function Inbox({ stack, initialProfile }) {
-  const { user, t, close, open } = useApp();
+  const { user, t, close, open, settings } = useApp();
   const calls = useCalls(user.id);
   const [data, setData] = useState(() =>
     db ? { profile: initialProfile, chats: [] } : read("demo", samples(t)),
@@ -188,11 +188,15 @@ function Inbox({ stack, initialProfile }) {
     close();
   }
   return (
-    <main className={"messenger" + (chat ? " viewing" : "")}>
+    <main
+      className={"messenger" + (chat ? " viewing" : "")}
+      data-theme={settings.theme}
+    >
       <aside>
         <ChatList
           {...{
             profile,
+            calls,
             chats,
             select,
             selected,

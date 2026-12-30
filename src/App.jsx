@@ -18,6 +18,7 @@ import Panels from "./Panels";
 const Messenger = lazy(() => import("./Messenger"));
 const defaults = {
   lang: "en",
+  theme: "night",
   contrast: false,
   emoji: true,
   stickers: true,

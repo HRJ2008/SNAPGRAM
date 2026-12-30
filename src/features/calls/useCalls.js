@@ -52,12 +52,18 @@ function stop(stream) {
 // One session per inbox, independent of the chat currently visible.
 export function useCalls(userId) {
   const [state, setState] = useState(null);
+  const [recent, setRecent] = useState([]);
   const actions = useRef(null);
   useEffect(() => {
     if (!db) return;
     let active = null;
     let online = false;
     let disposed = false;
+    // Retain only display metadata for this inbox session, never SDP or streams.
+    function remember({ call, chat, name, username, video, incoming }) {
+      const entry = { call, chat, name, username, video, incoming, at: Date.now() };
+      setRecent((items) => [entry, ...items.filter((item) => item.call !== call)].slice(0, 40));
+    }
     function update(session, phase) {
       if (session !== active) return;
       session.phase = phase;
@@ -139,6 +145,7 @@ export function useCalls(userId) {
         if (s !== active) return;
         s.signaled = true;
         if (!s.incoming) {
+          remember(s);
           update(s, "calling");
           deadline(s, 40, "timeout");
         }
@@ -162,6 +169,7 @@ export function useCalls(userId) {
           return;
         }
         active = { ...payload, incoming: true, signaled: true };
+        remember(active);
         update(active, "incoming");
         deadline(active, 40, null);
         return;
@@ -223,5 +231,5 @@ export function useCalls(userId) {
       db.removeChannel(channel);
     };
   }, [userId]);
-  return {state, ...actions.current, start: (chat,video) => actions.current?.start(chat,video)};
+  return {state, recent, ...actions.current, start: (chat,video) => actions.current?.start(chat,video)};
 }

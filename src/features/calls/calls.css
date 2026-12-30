@@ -75,6 +75,3 @@
 .call-answer { background: #007a4d; }
 .call-actions button:hover { filter: brightness(1.15); }
 .chat-head .person { min-width: 0; }
-@media (max-width: 440px) {
-  .chat-head:has(.icon:nth-of-type(6)) .person .avatar { display: none; }
-}

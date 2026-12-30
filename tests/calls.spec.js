@@ -49,14 +49,23 @@ test("two mobile peers can decline, accept, mute, toggle video and disconnect", 
   test.setTimeout(90000);
   const other=await context.newPage();
   await Promise.all([setup(page,"Riya","Asha"),setup(other,"Asha","Riya")]);
-  await page.locator(".entry").click();
+  await button(page,"Calls").click();
+  const search = page.getByRole("searchbox", {name:"Search calls"});
+  await search.fill("unknown");
+  await expect(page.locator(".call-row")).toHaveCount(0);
+  await search.fill("@Asha");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  await button(page,"Voice call").click();
+  await button(page,"Voice call · Asha").click();
   await expect(button(other,"Decline")).toBeVisible({timeout:12000});
   await expect(other.locator(".call video")).toHaveCount(0);
   await button(other,"Decline").click();
   await expect(page.locator(".call")).toContainText("Call declined");
   await button(page,"Close").click();
+  await expect(page.getByRole("img",{name:"Outgoing"})).toBeVisible();
+  await button(other,"Calls").click();
+  await expect(other.getByRole("img",{name:"Incoming"})).toBeVisible();
+  await button(page,"Back to chats").click();
+  await page.locator(".entry").click();
   for(const mode of ["Voice","Video"]){
     await button(page,mode+" call").click();
     await expect(button(other,"Accept")).toBeVisible({timeout:12000});

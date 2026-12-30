@@ -125,6 +125,18 @@ test("privacy and terms are readable before sign-in and in Settings", async ({
     await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(
       sections,
     );
+    if (title === "Privacy Policy") {
+      const header = dialog.locator(".panel-head");
+      const top = (await header.boundingBox()).y;
+      await page.keyboard.press("End");
+      await expect
+        .poll(() =>
+          dialog.locator(".panel-body").evaluate((el) => el.scrollTop),
+        )
+        .toBeGreaterThan(0);
+      expect((await header.boundingBox()).y).toBe(top);
+      expect(await dialog.evaluate((el) => el.scrollTop)).toBe(0);
+    }
     expect(
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
@@ -244,6 +256,46 @@ test("desktop inbox separates navigation, conversations and chat", async ({
     bounds.conversations.right - 1,
   );
   expect(bounds.chat.width).toBeGreaterThan(bounds.conversations.width);
+});
+test("bottom controls, chat menus and saved appearance", async ({ page }) => {
+  await openChatFixture(page);
+  const chat = page.locator(".chat");
+  await expect(chat).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(chat).toHaveCSS("background-image", /radial-gradient/);
+  const controls = await page
+    .locator(".rail-head button")
+    .evaluateAll((buttons) =>
+      buttons.map((b) => [b.ariaLabel, b.getBoundingClientRect().top]),
+    );
+  expect(controls.map(([name]) => name)).toEqual([
+    "Calls",
+    "Settings",
+    "Profile",
+  ]);
+  expect(controls[0][1]).toBeGreaterThan(page.viewportSize().height / 2);
+  expect(controls[1][1]).toBeGreaterThan(controls[0][1]);
+  expect(controls[2][1]).toBeGreaterThan(controls[1][1]);
+  expect((await button(page, "New chat").boundingBox()).y).toBeGreaterThan(
+    page.viewportSize().height - 100,
+  );
+  await button(page, "Chats menu").click();
+  await button(page, "Appearance").click();
+  await button(page, "Light mode").click();
+  await button(page, "Close").click();
+  await page.reload();
+  await expect(chat).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await audit(page);
+  await button(page, "Chat options").click();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Chat details")).toHaveCount(0);
+  await button(page, "Settings").click();
+  await button(page, "Appearance").click();
+  await expect(button(page, "Light mode")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await button(page, "Night mode").click();
+  await expect(chat).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 test("small screen, separate panes and per-chat drafts", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 680 });
@@ -506,6 +558,7 @@ test("first OTP login claims a username once and finds people by full username",
   await expect(page.locator(".chat-list")).toContainText("Asha");
   await button(page, "Start chat").click();
   await expect(page.locator(".chat-head")).toContainText("Asha");
+  await button(page, "Chat options").click();
   await button(page, "Chat details").click();
   await expect(page.getByRole("dialog")).toContainText(otherId);
   await checkLayout(page);

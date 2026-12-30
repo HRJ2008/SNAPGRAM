@@ -16,6 +16,9 @@ import {
   UserRound,
   ShieldCheck,
   Trash2,
+  Sun,
+  Moon,
+  SunMoon,
 } from "lucide-react";
 import { useApp, IconButton } from "./ui";
 import { db } from "./lib/supabase";
@@ -38,8 +41,10 @@ export default function Panels({ stack, children, reset }) {
   }, [Boolean(page)]);
   useEffect(() => {
     if (page) {
-      ref.current.querySelector("h2").focus();
-      ref.current.scrollTop = 0;
+      const body = ref.current.querySelector(".panel-body");
+      body.scrollTop = 0;
+      if (body.scrollHeight > body.clientHeight) body.focus();
+      else ref.current.querySelector("h2").focus();
     }
   }, [page]);
   if (!page) return null;
@@ -51,6 +56,7 @@ export default function Panels({ stack, children, reset }) {
     terms: t("Terms of Service", "सेवा की शर्तें"),
     privacy: t("Privacy Policy", "प्राइवेसी पॉलिसी"),
     settings: t("Settings", "सेटिंग्स"),
+    appearance: t("Appearance", "दिखावट"),
     profile: t("Profile", "प्रोफ़ाइल"),
     create: t("New chat", "नई चैट"),
     info: t("Chat details", "चैट की जानकारी"),
@@ -81,6 +87,7 @@ export default function Panels({ stack, children, reset }) {
   }
   return (
     <dialog
+      className="panel-dialog"
       ref={ref}
       aria-labelledby="panel-title"
       onCancel={(e) => {
@@ -105,94 +112,113 @@ export default function Panels({ stack, children, reset }) {
           </h2>
           <IconButton label={t("Close", "बंद करें")} icon={X} onClick={close} />
         </div>
-        {page === "language" &&
-          ["en", "hi"].map((lang) => (
-            <button
-              key={lang}
-              className="row"
-              aria-pressed={lang === settings.lang}
-              onClick={() => {
-                change({ lang });
-                back();
-              }}
-            >
-              <span className="radio" />
-              <span lang={lang}>{lang === "en" ? "English" : "हिन्दी"}</span>
-              <small>
-                {lang === "en" ? t("English", "अंग्रेज़ी") : t("Hindi", "हिन्दी")}
-              </small>
-            </button>
-          ))}
-        {page === "access" && (
-          <>
-            {toggle(
-              "contrast",
-              t("Increase contrast", "कंट्रास्ट बढ़ाएँ"),
-              Contrast,
-            )}
-            <p>
-              {t(
-                "Use darker controls and stronger text contrast.",
-                "बटन और टेक्स्ट को गहरे रंग में दिखाएँ।",
+        <div className="panel-body" key={page} tabIndex={-1}>
+          {page === "appearance" &&
+            [
+              ["light", Sun, t("Light mode", "लाइट मोड")],
+              ["night", Moon, t("Night mode", "नाइट मोड")],
+            ].map(([theme, Icon, label]) => (
+              <button
+                key={theme}
+                className="row"
+                aria-pressed={settings.theme === theme}
+                onClick={() => change({ theme })}
+              >
+                <Icon />
+                {label}
+                <span className="radio" />
+              </button>
+            ))}
+          {page === "language" &&
+            ["en", "hi"].map((lang) => (
+              <button
+                key={lang}
+                className="row"
+                aria-pressed={lang === settings.lang}
+                onClick={() => {
+                  change({ lang });
+                  back();
+                }}
+              >
+                <span className="radio" />
+                <span lang={lang}>{lang === "en" ? "English" : "हिन्दी"}</span>
+                <small>
+                  {lang === "en" ? t("English", "अंग्रेज़ी") : t("Hindi", "हिन्दी")}
+                </small>
+              </button>
+            ))}
+          {page === "access" && (
+            <>
+              {toggle(
+                "contrast",
+                t("Increase contrast", "कंट्रास्ट बढ़ाएँ"),
+                Contrast,
               )}
-            </p>
-            {row("animations", Play)}
-          </>
-        )}
-        {page === "animations" && (
-          <>
-            <p>
-              {t(
-                "Choose which effects play automatically. Your device’s reduced motion preference takes priority.",
-                "अपने आप चलने वाले इफ़ेक्ट चुनें। डिवाइस की कम मोशन सेटिंग को प्राथमिकता मिलेगी।",
-              )}
-            </p>
-            {toggle("emoji", t("Emoji", "इमोजी"), Smile)}
-            {toggle("stickers", t("Stickers", "स्टिकर"), Sticker)}
-            {toggle("gif", "GIF", Film)}
-            <p className="small">
-              {t(
-                "Sticker and GIF preferences are saved for later. These formats are not available yet.",
-                "स्टिकर और GIF के विकल्प सेव होंगे। ये अभी उपलब्ध नहीं हैं।",
-              )}
-            </p>
-          </>
-        )}
-        {page === "support" && <Support />}
-        {page === "privacy" && <PrivacyPolicy />}
-        {page === "terms" && <TermsOfService />}
-        {page === "settings" && (
-          <>
-            {row("profile", UserRound)}
-            {row("language", Globe)}
-            {row("access", Accessibility)}
-            {row("support", Headphones)}
-            {row("privacy", ShieldCheck)}
-            {row("terms", FileText)}
-            {!db && row("reset", Trash2)}
-            <button className="row danger" onClick={leave}>
-              <LogOut />
-              {db ? t("Sign out", "साइन आउट") : t("Exit", "बाहर जाएँ")}
-            </button>
-          </>
-        )}
-        {page === "reset" && (
-          <div className="stack">
-            <p>
-              {t(
-                "Delete this browser’s conversations and profile and restore the samples? This cannot be undone.",
-                "इस ब्राउज़र की चैट और प्रोफ़ाइल मिटाकर उदाहरण वापस लाएँ? यह बदलाव वापस नहीं हो सकता।",
-              )}
-            </p>
-            <button className="primary" onClick={reset}>
-              {titles.reset}
-            </button>
-            <button className="link" onClick={back}>
-              {t("Cancel", "रद्द करें")}
-            </button>
-          </div>
-        )}
-        {children}
+              <p>
+                {t(
+                  "Use darker controls and stronger text contrast.",
+                  "बटन और टेक्स्ट को गहरे रंग में दिखाएँ।",
+                )}
+              </p>
+              {row("animations", Play)}
+            </>
+          )}
+          {page === "animations" && (
+            <>
+              <p>
+                {t(
+                  "Choose which effects play automatically. Your device’s reduced motion preference takes priority.",
+                  "अपने आप चलने वाले इफ़ेक्ट चुनें। डिवाइस की कम मोशन सेटिंग को प्राथमिकता मिलेगी।",
+                )}
+              </p>
+              {toggle("emoji", t("Emoji", "इमोजी"), Smile)}
+              {toggle("stickers", t("Stickers", "स्टिकर"), Sticker)}
+              {toggle("gif", "GIF", Film)}
+              <p className="small">
+                {t(
+                  "Sticker and GIF preferences are saved for later. These formats are not available yet.",
+                  "स्टिकर और GIF के विकल्प सेव होंगे। ये अभी उपलब्ध नहीं हैं।",
+                )}
+              </p>
+            </>
+          )}
+          {page === "support" && <Support />}
+          {page === "privacy" && <PrivacyPolicy />}
+          {page === "terms" && <TermsOfService />}
+          {page === "settings" && (
+            <>
+              {row("profile", UserRound)}
+              {row("appearance", SunMoon)}
+              {row("language", Globe)}
+              {row("access", Accessibility)}
+              {row("support", Headphones)}
+              {row("privacy", ShieldCheck)}
+              {row("terms", FileText)}
+              {!db && row("reset", Trash2)}
+              <button className="row danger" onClick={leave}>
+                <LogOut />
+                {db ? t("Sign out", "साइन आउट") : t("Exit", "बाहर जाएँ")}
+              </button>
+            </>
+          )}
+          {page === "reset" && (
+            <div className="stack">
+              <p>
+                {t(
+                  "Delete this browser’s conversations and profile and restore the samples? This cannot be undone.",
+                  "इस ब्राउज़र की चैट और प्रोफ़ाइल मिटाकर उदाहरण वापस लाएँ? यह बदलाव वापस नहीं हो सकता।",
+                )}
+              </p>
+              <button className="primary" onClick={reset}>
+                {titles.reset}
+              </button>
+              <button className="link" onClick={back}>
+                {t("Cancel", "रद्द करें")}
+              </button>
+            </div>
+          )}
+          {children}
+        </div>
       </div>
     </dialog>
   );

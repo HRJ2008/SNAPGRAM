@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { ArrowLeft, Search, Info, X, Phone, Video } from "lucide-react";
+import {
+  ArrowLeft,
+  Search,
+  UserRound,
+  X,
+  Phone,
+  Video,
+  SunMoon,
+} from "lucide-react";
+import MoreActions from "./MoreActions";
 import { useApp, Avatar, IconButton } from "../../ui";
 import { db } from "../../lib/supabase";
 import { sendText } from "../messages/messages";
@@ -27,26 +36,35 @@ export default function ChatView({ chat, exit, localSend, drafts, calls }) {
           <Avatar name={chat.peer.icon || chat.peer.display_name} />
           <span className="cell">
             <strong>{chat.peer.display_name}</strong>
-            {!db && (
-              <span>{t("No delivery", "मैसेज नहीं भेजे जाएँगे")}</span>
-            )}
+            {!db && <span>{t("No delivery", "मैसेज नहीं भेजे जाएँगे")}</span>}
           </span>
         </button>
-        {db && <>
-          <IconButton icon={Phone} label={t("Voice call", "वॉइस कॉल")}
-            onClick={() => calls.start(chat, false)} />
-          <IconButton icon={Video} label={t("Video call", "वीडियो कॉल")}
-            onClick={() => calls.start(chat, true)} />
-        </>}
+        {db && (
+          <>
+            <IconButton
+              icon={Phone}
+              label={t("Voice call", "वॉइस कॉल")}
+              onClick={() => calls.start(chat, false)}
+            />
+            <IconButton
+              icon={Video}
+              label={t("Video call", "वीडियो कॉल")}
+              onClick={() => calls.start(chat, true)}
+            />
+          </>
+        )}
         <IconButton
           icon={search === null ? Search : X}
           label={t("Search messages", "मैसेज खोजें")}
           onClick={() => setSearch(search === null ? "" : null)}
         />
-        <IconButton
-          icon={Info}
-          label={t("Chat details", "चैट की जानकारी")}
-          onClick={() => open("info")}
+        <MoreActions
+          label={t("Chat options", "चैट के विकल्प")}
+          items={[
+            [UserRound, t("Chat details", "चैट की जानकारी"), () => open("info")],
+            [SunMoon, t("Appearance", "दिखावट"), () => open("appearance")],
+            [X, t("Close chat", "चैट बंद करें"), exit],
+          ]}
         />
       </header>
       {search !== null && (
