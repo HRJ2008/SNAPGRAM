@@ -112,7 +112,7 @@ a {
 .primary,
 .secondary,
 .language,
-.mast nav button,
+.mast nav > *,
 .demo,
 .filters,
 .chat-head,
@@ -164,7 +164,7 @@ a {
 .secondary:hover,
 .language:hover,
 .icon:hover,
-.mast nav button:hover,
+.mast nav > :hover,
 .filters button:hover {
   background: var(--soft);
   color: var(--green);
@@ -238,7 +238,8 @@ footer {
   align-items: center;
   gap: 16px;
 }
-.mast nav button {
+.mast nav > * {
+  color: inherit;
   font-weight: 600;
   font-size: 0.97rem;
   padding: 10px 15px;
@@ -968,7 +969,7 @@ time {
   .mast nav {
     gap: 4px;
   }
-  .mast nav button,
+  .mast nav > *,
   .mast nav button:last-child {
     padding: 9px;
   }
@@ -1093,8 +1094,13 @@ time {
     padding: 20px;
   }
 }
+@media (max-width: 480px) {
+  .mast nav span {
+    display: none;
+  }
+}
 @media (max-width: 375px) {
-  .mast nav button span {
+  .mast .icon + .brand img {
     display: none;
   }
   .panel h2 {
@@ -1110,6 +1116,14 @@ time {
   }
   .person .avatar {
     display: none;
+  }
+}
+@media (max-width: 319px) {
+  .mast .brand {
+    font-size: 1.05rem;
+  }
+  .mast .brand img {
+    width: 34px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

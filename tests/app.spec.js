@@ -35,6 +35,16 @@ test.beforeEach(async ({ page }) => {
   await expect(button(page, "Agree and continue")).toBeVisible();
 });
 
+test("Downloads follows Accessibility and opens the download page", async ({ page }) => {
+  const downloads = page.getByRole("link", { name: "Downloads" });
+  await button(page, "Accessibility").focus();
+  await page.keyboard.press("Tab");
+  await expect(downloads).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/downloads$/);
+  await expect(page.getByRole("heading", { name: "Download Snapgram" })).toBeVisible();
+});
+
 test("keyboard, accessibility settings, language and persistence", async ({
   page,
 }) => {
@@ -77,6 +87,7 @@ test("keyboard, accessibility settings, language and persistence", async ({
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 320, height: 640 });
+  await expect(page.getByRole("link", { name: "डाउनलोड" })).toBeVisible();
   await checkLayout(page);
   await openChatFixture(page);
   await expect(page.locator(".chat-list")).toBeVisible();

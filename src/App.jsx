@@ -2,6 +2,7 @@ import { useState, useEffect, lazy, Suspense } from "react";
 import {
   Accessibility,
   CircleHelp,
+  Download,
   Globe,
   ChevronDown,
   ArrowLeft,
@@ -145,6 +146,10 @@ export default function App() {
                 <Accessibility />
                 <span>{t("Accessibility", "ऐक्सेसिबिलिटी")}</span>
               </button>
+              <a href="/downloads" aria-label={t("Downloads", "डाउनलोड")}>
+                <Download aria-hidden="true" />
+                <span>{t("Downloads", "डाउनलोड")}</span>
+              </a>
               <button
                 onClick={() => open("help")}
                 aria-label={t("Help", "मदद")}
