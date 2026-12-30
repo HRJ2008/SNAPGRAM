@@ -41,6 +41,16 @@ test("download page lists verified assets and recommends the detected OS", async
     page.getByRole("heading", { name: "Download Snapgram" }),
   ).toBeVisible();
   await expect(page.locator(".platform-card")).toHaveCount(4);
+  await expect(page.locator(".platform-card").first()).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(
+    page.getByRole("link", { name: /Apple Silicon 3 KB/ }),
+  ).toHaveAttribute(
+    "href",
+    asset("Snapgram-macOS-arm64.dmg").browser_download_url,
+  );
   await expect(page.locator(".platform-card[aria-current=true] h2")).toHaveText(
     "Windows",
   );
@@ -79,5 +89,7 @@ test("download page never links to missing release assets", async ({
     "after the first verified GitHub release",
   );
   await expect(page.locator(".download-action.unavailable")).toHaveCount(4);
-  await expect(page.locator(".download-action.unavailable").first()).toBeDisabled();
+  await expect(
+    page.locator(".download-action.unavailable").first(),
+  ).toBeDisabled();
 });

@@ -1,69 +1,151 @@
 import { useEffect, useState } from "react";
 import {
-  Apple,
+  ArrowUpRight,
   ArrowDownToLine,
   Laptop,
-  Monitor,
+  CircleCheck,
   Smartphone,
 } from "lucide-react";
 import { detectPlatform, getReleaseAsset } from "./downloads";
+import DownloadArtwork from "./DownloadArtwork";
 import "./download.css";
 
 const releaseUrl =
   "https://api.github.com/repos/HRJ2008/SNAPGRAM/releases/latest";
 const platform = detectPlatform(navigator);
 
-function DownloadLink({ asset, loading = false, label = "Download" }) {
-  return asset ? (
+function WindowsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M2 2h9.25v9.25H2zM12.75 2H22v9.25h-9.25zM2 12.75h9.25V22H2zM12.75 12.75H22V22h-9.25z" />
+    </svg>
+  );
+}
+
+function AndroidIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M1 18a11 11 0 0 1 22 0z" />
+      <path
+        d="m4.5 4.5 3 5m12-5-3 5"
+        stroke="currentColor"
+        strokeLinecap="round"
+      />
+      <circle cx="7" cy="13.5" r="1.1" fill="white" />
+      <circle cx="17" cy="13.5" r="1.1" fill="white" />
+    </svg>
+  );
+}
+
+const platforms = [
+  {
+    id: "windows",
+    name: "Windows",
+    icon: WindowsIcon,
+    description: "64-bit · EXE",
+    files: [{ filename: "Snapgram-Setup.exe" }],
+  },
+  {
+    id: "android",
+    name: "Android",
+    icon: AndroidIcon,
+    description: "Android 8+ · Universal APK",
+    files: [{ filename: "Snapgram-Android.apk" }],
+  },
+  {
+    id: "macos",
+    name: "macOS",
+    icon: Laptop,
+    description: "Choose your Mac’s chip · DMG",
+    files: [
+      { filename: "Snapgram-macOS-arm64.dmg", label: "Apple Silicon" },
+      { filename: "Snapgram-macOS-x64.dmg", label: "Intel" },
+    ],
+  },
+  {
+    id: "iphone",
+    name: "iPhone",
+    icon: Smartphone,
+    description: "In Safari, tap Share → Add to Home Screen.",
+    files: [],
+  },
+].sort((a, b) => Number(b.id === platform) - Number(a.id === platform));
+
+function fileSize(bytes) {
+  return bytes < 1e6
+    ? Math.ceil(bytes / 1e3) + " KB"
+    : Number((bytes / 1e6).toFixed(1)) + " MB";
+}
+
+function DownloadLink({ asset, loading, label }) {
+  if (!asset)
+    return (
+      <button className="download-action unavailable" type="button" disabled>
+        {label && label + " · "}
+        {loading ? "Checking…" : "Not available"}
+      </button>
+    );
+  return (
     <a
       className="download-action"
       href={asset.browser_download_url}
       download
-      aria-label={`${label} ${asset.name}`}
+      title={asset.name}
+      aria-label={
+        label
+          ? `${label} ${fileSize(asset.size)} · Download ${asset.name}`
+          : `Download ${asset.name}`
+      }
     >
-      {label}
-      <ArrowDownToLine size={17} aria-hidden="true" />
+      <ArrowDownToLine size={18} aria-hidden="true" />
+      {label || "Download"}{" "}
+      {label && <small>{fileSize(asset.size)}</small>}
     </a>
-  ) : (
-    <button className="download-action unavailable" type="button" disabled>
-      {loading ? "Checking…" : "Not available"}
-    </button>
   );
 }
 
-function PlatformCard({
-  name,
-  icon: Icon,
-  recommended,
-  files,
-  loading,
-  children,
-}) {
+function PlatformCard({ device, release, loading }) {
+  const { id, name, icon: Icon, description, files } = device;
+  const recommended = platform === id;
+  const downloads = files.map((file) => ({
+    ...file,
+    asset: getReleaseAsset(release, file.filename),
+  }));
+  const singleAsset = downloads.length === 1 && downloads[0].asset;
   return (
     <article
       className={"platform-card" + (recommended ? " recommended" : "")}
       aria-current={recommended ? "true" : undefined}
     >
       <div className="platform-heading">
-        <span className="platform-icon">
-          <Icon size={25} strokeWidth={1.8} aria-hidden="true" />
+        <span className={`platform-icon ${id}`} aria-hidden="true">
+          <Icon />
         </span>
-        <div className="platform-details">
+        <div>
           <div className="platform-title">
             <h2>{name}</h2>
             {recommended && (
-              <span className="recommended-label">Recommended</span>
+              <span className="recommended-label">
+                <CircleCheck size={14} aria-hidden="true" />
+                Recommended
+              </span>
             )}
           </div>
-          {files.map(({ filename, label, asset }) => (
-            <div className="download-file" key={filename}>
-              <code>{filename}</code>
-              {label && <span className="architecture">{label}</span>}
-              <DownloadLink asset={asset} loading={loading} />
-            </div>
-          ))}
-          {children}
+          <p>
+            {description}
+            {singleAsset && <span> · {fileSize(singleAsset.size)}</span>}
+          </p>
         </div>
+      </div>
+      <div className="download-actions">
+        {downloads.map((file) => (
+          <DownloadLink key={file.filename} {...file} loading={loading} />
+        ))}
+        {id === "iphone" && (
+          <a className="download-action" href="/">
+            Open Snapgram <ArrowUpRight size={18} aria-hidden="true" />
+          </a>
+        )}
       </div>
     </article>
   );
@@ -116,12 +198,6 @@ export default function DownloadPage() {
   }, [retry]);
 
   const loading = status === "loading";
-  const files = (names) =>
-    names.map((file) => ({
-      ...file,
-      asset: release && getReleaseAsset(release, file.filename),
-    }));
-
   return (
     <main className="download-page">
       <header className="download-header">
@@ -129,92 +205,65 @@ export default function DownloadPage() {
           <img src="/snapgram.png" alt="" width="48" height="48" />
           <span>Snapgram</span>
         </a>
+        <a className="download-web" href="/">
+          Open web app <ArrowUpRight size={17} aria-hidden="true" />
+        </a>
       </header>
 
       <section className="download-content" aria-labelledby="download-title">
         <div className="download-intro">
-          <h1 id="download-title">Download Snapgram</h1>
-          <p>Available on your favourite devices.</p>
-        </div>
-
-        <div className="release-status" aria-live="polite">
-          {status === "empty" && (
-            <p>
-              Installers will appear here after the first verified GitHub
-              release.
-            </p>
-          )}
-          {status === "error" && (
-            <div className="release-error" role="alert">
-              <span>
-                Couldn’t check GitHub Releases. Check your connection and try
-                again.
-              </span>
-              <button
-                type="button"
-                onClick={() => setRetry((value) => value + 1)}
-              >
-                Retry
-              </button>
+          <div className="download-copy">
+            <div className="release-status" aria-live="polite">
+              {loading && <p>Checking for updates…</p>}
+              {status === "empty" && (
+                <p>
+                  Installers will appear here after the first verified GitHub
+                  release.
+                </p>
+              )}
+              {status === "error" && (
+                <div className="release-error" role="alert">
+                  <span>
+                    Couldn’t check GitHub Releases. Check your connection and
+                    try again.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRetry((value) => value + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              {status === "ready" && release?.tag_name && (
+                <p className="release-version">
+                  Latest stable release · {release.tag_name}
+                </p>
+              )}
             </div>
-          )}
-          {status === "ready" && release?.tag_name && (
-            <p className="release-version">
-              Latest stable release: {release.tag_name}
-            </p>
-          )}
-        </div>
 
+            <h1 id="download-title">
+              Download <em>Snapgram</em>
+            </h1>
+            <p>Keep your conversations going on your phone or computer.</p>
+          </div>
+          <DownloadArtwork />
+        </div>
         <section className="platform-list" aria-label="Snapgram downloads">
-          <PlatformCard
-            name="Android"
-            icon={Smartphone}
-            recommended={platform === "android"}
-            loading={loading}
-            files={files([
-              {
-                filename: "Snapgram-Android.apk",
-                label: "Universal · Android 8+",
-              },
-            ])}
-          />
-          <PlatformCard
-            name="Windows"
-            icon={Monitor}
-            recommended={platform === "windows"}
-            loading={loading}
-            files={files([{ filename: "Snapgram-Setup.exe" }])}
-          />
-          <PlatformCard
-            name="macOS"
-            icon={Laptop}
-            recommended={platform === "macos"}
-            loading={loading}
-            files={files([
-              { filename: "Snapgram-macOS-arm64.dmg", label: "Apple Silicon" },
-              { filename: "Snapgram-macOS-x64.dmg", label: "Intel" },
-            ])}
-          />
-          <PlatformCard
-            name="iPhone"
-            icon={Apple}
-            recommended={platform === "iphone"}
-            files={[]}
-          >
-            <div className="download-file iphone-file">
-              <span>Add Snapgram to your Home Screen from Safari.</span>
-              <a className="download-action" href="/">
-                Open Snapgram
-              </a>
-            </div>
-          </PlatformCard>
+          {platforms.map((device) => (
+            <PlatformCard
+              key={device.id}
+              device={device}
+              release={release}
+              loading={loading}
+            />
+          ))}
         </section>
-
         <footer className="download-footer">
-          <span>
-            iPhone installation: open Snapgram in Safari, tap Share, then Add to
-            Home Screen.
-          </span>
+          <span>© 2026 Snapgram</span>
+          <a href="https://github.com/HRJ2008/SNAPGRAM/releases">
+            GitHub Releases <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
         </footer>
       </section>
     </main>

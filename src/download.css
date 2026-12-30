@@ -1,241 +1,365 @@
 .download-page {
+  --accent: #007950;
   min-height: 100vh;
   min-height: 100dvh;
-  color: #183a2a;
-  background: #fff;
+  background:
+    radial-gradient(ellipse at 74% 20%, #e3faee, transparent 48%), #f7fbf9;
+  color: #102f29;
+}
+.download-header,
+.download-content {
+  width: min(100% - 80px, 1056px);
+  margin-inline: auto;
+}
+.download-header,
+.download-brand,
+.download-web,
+.download-intro,
+.platform-heading,
+.platform-title,
+.recommended-label,
+.download-action,
+.download-footer a,
+.release-error,
+.release-version {
+  display: flex;
+  align-items: center;
 }
 .download-header {
-  width: min(100% - 40px, 1000px);
-  margin: 0 auto;
-  padding: 26px 0;
+  justify-content: space-between;
+  padding-block: 26px;
 }
 .download-brand {
-  display: inline-flex;
-  align-items: center;
   gap: 11px;
-  color: #174b35;
-  font-size: 1.35rem;
-  font-weight: 750;
-  letter-spacing: -0.04em;
-}
-.download-brand img {
-  display: block;
-  border-radius: 23%;
-}
-.download-content {
-  width: min(100% - 40px, 880px);
-  margin: clamp(28px, 7vh, 72px) auto 0;
-}
-.download-intro {
-  margin-bottom: 28px;
-  text-align: center;
-}
-.download-intro h1 {
-  color: #143a27;
-  font-size: clamp(2rem, 4.5vw, 3.15rem);
+  color: inherit;
+  font-size: 1.55rem;
+  font-weight: 800;
   letter-spacing: -0.055em;
 }
-.download-intro p {
-  margin-top: 10px;
-  color: #60756a;
-  font-size: 1.08rem;
+.download-brand img {
+  border-radius: 24%;
+  width: 44px;
+  height: auto;
+}
+.download-web {
+  gap: 7px;
+  font-size: 0.9rem;
+  padding: 10px 17px;
+  border: 1px solid #bfdace;
+  background: #ffffffa8;
+  border-radius: 99px;
+  font-weight: 650;
+  color: #075f44;
+}
+.download-web:hover {
+  background: #e0f6e9;
+}
+.download-intro {
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 30px;
+}
+.download-art {
+  width: 39%;
+  flex: none;
+}
+.download-intro h1 {
+  font-size: clamp(2rem, 4.55vw, 3.65rem);
+  font-weight: 760;
+  letter-spacing: -0.062em;
+  margin: 13px 0 12px;
+  line-height: 1.06;
+}
+.download-intro h1 em {
+  color: #00845a;
+  font-style: normal;
+}
+.download-copy > p {
+  font-size: clamp(1rem, 1.45vw, 1.13rem);
+  letter-spacing: -0.015em;
+  color: #4d6860;
 }
 .release-status {
-  min-height: 26px;
-  margin-bottom: 10px;
-  text-align: center;
-  font-size: 0.9rem;
+  min-height: 22px;
+  font-size: 0.875rem;
 }
-.release-status p {
-  color: #6a7d72;
+.release-version {
+  color: #086547;
+  gap: 10px;
+  font-weight: 650;
 }
-.release-status .release-version {
-  color: #31714f;
+.release-version::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  background: #06ad70;
+  box-shadow: 0 0 0 4px #cff3e2;
+  border-radius: 100%;
 }
 .release-error {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
+  gap: 10px;
   color: #8a382b;
 }
 .release-error button {
-  color: #087b4e;
+  color: var(--accent);
   font-weight: 700;
   text-decoration: underline;
 }
 .platform-list {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
 .platform-card {
-  border: 1px solid #e0e9e3;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 8px 25px #163d2910;
-  transition:
-    border-color 0.16s,
-    box-shadow 0.16s,
-    transform 0.16s;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  background: white;
+  border: 1px solid #dce8e2;
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: 0 5px 16px #13352606;
 }
 .platform-card.recommended {
-  border-color: #43a875;
+  border-color: #32ae7f;
   box-shadow:
-    0 0 0 2px #c8ead5,
-    0 10px 28px #0d704018;
+    0 0 0 1px #32ae7f,
+    0 7px 22px #067c4b10;
 }
 .platform-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 17px;
-  padding: 20px 22px;
+  gap: 16px;
 }
 .platform-icon {
   display: grid;
-  width: 50px;
-  height: 50px;
-  flex: none;
   place-items: center;
-  border-radius: 15px;
-  color: #087b4e;
-  background: #e8f6ed;
+  width: 54px;
+  aspect-ratio: 1;
+  flex: none;
+  color: #28433c;
+  background: #eef3f2;
+  border-radius: 16px;
 }
-.platform-details {
-  min-width: 0;
-  flex: 1;
+.platform-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.platform-icon.android {
+  color: #008754;
+  background: #e1f8eb;
+}
+.platform-icon.windows {
+  color: #1475d6;
+  background: #e9f4ff;
+}
+.platform-icon.iphone {
+  color: #6756be;
+  background: #f1edff;
 }
 .platform-title {
-  display: flex;
-  align-items: center;
+  gap: 5px 12px;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 0 0 10px;
 }
 .platform-title h2 {
-  color: #1b3a2a;
-  font-size: 1.14rem;
-  letter-spacing: -0.02em;
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
 }
-.recommended-label {
-  padding: 3px 9px;
-  border-radius: 99px;
-  color: #08613f;
-  background: #e1f5e8;
-  font-size: 0.74rem;
-  font-weight: 700;
+.platform-heading p {
+  margin-top: 5px;
+  font-size: 0.91rem;
+  color: #526861;
 }
-.download-file {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 38px;
-}
-.download-file + .download-file {
-  margin-top: 8px;
-}
-.download-file code,
-.iphone-file > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: #61766a;
-  font-family: inherit;
-  font-size: 0.88rem;
-}
-.architecture {
-  color: #66776c;
-  font-size: 0.79rem;
+.platform-heading p span,
+.download-action small {
   white-space: nowrap;
 }
-.download-action {
-  display: inline-flex;
-  min-width: 116px;
-  min-height: 40px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-left: auto;
-  padding: 9px 15px;
-  border: 0;
-  border-radius: 11px;
-  color: #fff;
-  background: #087b4e;
-  font-size: 0.9rem;
+.recommended-label {
+  gap: 5px;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  color: #076448;
+  background: #def8e9;
+  padding: 3px 9px;
   font-weight: 700;
+}
+.download-actions {
+  display: flex;
+  gap: 10px;
+}
+.download-action {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px;
+  justify-content: center;
   text-align: center;
-  text-decoration: none;
-  cursor: pointer;
+  gap: 8px;
+  background: #e9f7f0;
+  color: #006844;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border-radius: 12px;
+  transition: background 0.16s;
+}
+.download-action small {
+  font-weight: 500;
+  font-size: 0.78rem;
 }
 .download-action:hover {
-  color: #fff;
-  background: #06633f;
+  background: #d3f0e1;
 }
-.download-action:focus-visible,
-.release-error button:focus-visible {
-  outline: 3px solid #1672c6;
-  outline-offset: 3px;
+.recommended a.download-action {
+  color: white;
+  background: var(--accent);
 }
-.download-action.unavailable,
-.download-action.unavailable:hover {
-  color: #63796b;
-  background: #edf3ef;
-  cursor: not-allowed;
+.recommended a.download-action:hover {
+  background: #005f3f;
+}
+.download-action.unavailable {
+  color: #556b60;
+  background: #eff3f1;
   opacity: 1;
 }
-.iphone-file {
-  padding-top: 2px;
-}
 .download-footer {
-  display: flex;
   width: 100%;
   justify-content: space-between;
-  gap: 16px;
-  margin: 24px 0 36px;
-  border: 0;
-  padding: 0;
-  color: #65766c;
-  font-size: 0.84rem;
-}
-.download-footer span:last-child {
-  margin-left: 0;
+  border: none;
+  font-size: 0.86rem;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .download-footer a {
-  flex: none;
-  color: #087b4e;
+  color: var(--accent);
   font-weight: 650;
+  gap: 4px;
 }
-@media (max-width: 600px) {
-  .download-header {
-    padding: 18px 0;
+.download-footer a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 1100px) {
+  .platform-card {
+    padding: 18px;
   }
+  .download-action {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+  .download-action small {
+    width: 100%;
+  }
+}
+@media (min-width: 761px) and (max-width: 850px) {
+  .download-header,
   .download-content {
-    margin-top: 28px;
-  }
-  .download-intro {
-    margin-bottom: 22px;
+    width: calc(100% - 44px);
   }
   .platform-heading {
     gap: 12px;
-    padding: 16px;
+  }
+  .platform-heading p {
+    font-size: 0.85rem;
   }
   .platform-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
+    width: 46px;
   }
-  .download-file {
-    flex-wrap: wrap;
-    gap: 7px 10px;
-  }
-  .download-file code {
-    width: 100%;
-  }
-  .download-footer {
-    flex-direction: column;
+  .platform-title {
+    gap: 5px 8px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
+@media (max-width: 760px) {
+  .download-header,
+  .download-content {
+    width: min(100% - 36px, 540px);
+  }
+  .download-header {
+    padding-block: 18px;
+  }
+  .download-brand {
+    font-size: 1.25rem;
+    gap: 7px;
+  }
+  .download-brand img {
+    width: 36px;
+  }
+  .download-web {
+    font-size: 0.81rem;
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .download-intro {
+    flex-direction: column-reverse;
+    text-align: center;
+    margin: 0 0 24px;
+  }
+  .download-art {
+    width: min(58%, 230px);
+  }
+  .release-version {
+    justify-content: center;
+    font-size: 0.8rem;
+  }
+  .download-intro h1 {
+    font-size: clamp(1.7rem, 8vw, 2.65rem);
+    margin: 8px 0;
+  }
+  .download-copy > p {
+    max-width: 36ch;
+    margin: auto;
+    font-size: 0.94rem;
+  }
+  .platform-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
   .platform-card {
-    transition: none;
+    gap: 16px;
+    border-radius: 18px;
+  }
+  .platform-heading {
+    gap: 12px;
+  }
+  .platform-title {
+    gap: 4px 8px;
+  }
+  .platform-title h2 {
+    font-size: 1.16rem;
+  }
+  .platform-heading p {
+    font-size: 0.85rem;
+  }
+  .platform-icon {
+    width: 46px;
+    border-radius: 13px;
+  }
+  .recommended-label {
+    font-size: 0.69rem;
+    padding: 3px 7px;
+  }
+  .download-action {
+    font-size: 0.9rem;
+  }
+  .download-footer {
+    padding-block: 22px;
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 359px) {
+  .download-header,
+  .download-content {
+    width: calc(100% - 24px);
+  }
+  .download-web {
+    padding: 7px;
+  }
+  .download-web svg,
+  .recommended-label svg {
+    display: none;
+  }
+  .platform-card {
+    padding: 14px;
+  }
+  .download-actions {
+    flex-direction: column;
   }
 }
