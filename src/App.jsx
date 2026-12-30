@@ -1,7 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import {
   Accessibility,
-  CircleHelp,
+  Headphones,
   Download,
   Globe,
   ChevronDown,
@@ -154,11 +154,12 @@ export default function App() {
                 </a>
               )}
               <button
-                onClick={() => open("help")}
-                aria-label={t("Help", "मदद")}
+                onClick={() => open("support")}
+                aria-label={t("Contact support", "सपोर्ट से संपर्क करें")}
+                aria-haspopup="dialog"
               >
-                <CircleHelp />
-                <span>{t("Help", "मदद")}</span>
+                <Headphones />
+                <span>{t("Contact support", "सपोर्ट से संपर्क करें")}</span>
               </button>
             </nav>
           </header>

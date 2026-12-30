@@ -68,6 +68,10 @@ test("Android keeps Google sign-in, retry and restored chats in the app", async 
   const home = page.url();
   await page.locator(".start").click();
   await expect(page.locator('a[href="/downloads"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Contact support" }).click();
+  await expect(page.getByText("harshrajjha2008@gmail.com")).toBeVisible();
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.locator(".google-button").click();
   await expect(page.getByText(/use an email code below/)).toBeVisible();
   await page.locator(".google-button").click();

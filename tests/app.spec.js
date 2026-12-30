@@ -95,28 +95,84 @@ test("keyboard, accessibility settings, language and persistence", async ({
   await checkLayout(page);
 });
 
-test("find help and download local draft with screenshot", async ({ page }) => {
-  await button(page, "Help").click();
-  await page.getByRole("searchbox").fill("keyboard");
-  await expect(page.locator("details")).toHaveCount(1);
-  await page.locator("summary").click();
-  await expect(page.locator("details p")).toBeVisible();
+test("privacy and terms are readable before sign-in and in Settings", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const dialog = page.getByRole("dialog");
+  for (const [title, sections] of [
+    [
+      "Privacy Policy",
+      [
+        "Personal Information",
+        "Profile Visibility",
+        "Messages and Security",
+        "Voice and Video Calls",
+        "Local Preferences",
+      ],
+    ],
+    [
+      "Terms of Service",
+      [
+        "Responsible Use",
+        "Prohibited Activities",
+        "Content Responsibility",
+        "Data Backup",
+      ],
+    ],
+  ]) {
+    await button(page, title).click();
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(
+      sections,
+    );
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+  }
+  await openChatFixture(page);
+  await button(page, "Settings").click();
+  for (const title of [
+    "Privacy Policy",
+    "Terms of Service",
+    "Contact support",
+  ]) {
+    await button(page, title).click();
+    await expect(dialog).toHaveAccessibleName(title);
+    await button(page, "Back").click();
+  }
+  await expect(button(page, "Help center")).toHaveCount(0);
+});
+
+test("contact support directly and download a local draft with screenshot", async ({
+  page,
+}) => {
   await button(page, "Contact support").click();
+  const email = "harshrajjha2008@gmail.com";
+  const mailto = `mailto:${email}?subject=Snapgram%20support`;
+  await expect(page.getByRole("link", { name: email })).toHaveAttribute(
+    "href",
+    mailto,
+  );
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(button(page, "Next")).toBeDisabled();
-  await page.locator("textarea").fill("Draft only");
+  const issue = "Draft only & #1";
+  await page.locator("textarea").fill(issue);
   const png = await page.screenshot();
   await page
     .locator("input[type=file]")
     .first()
     .setInputFiles({ name: "example.png", mimeType: "image/png", buffer: png });
   await button(page, "Next").click();
-  await expect(page.getByText(/Support email is not configured/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open email app" }),
+  ).toHaveAttribute("href", `${mailto}&body=${encodeURIComponent(issue)}`);
   const downloading = page.waitForEvent("download");
   await button(page, "Download draft (.zip)").click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe("snapgram-support.zip");
   const zip = unzipSync(await readFile(await download.path()));
-  expect(new TextDecoder().decode(zip["issue.txt"])).toBe("Draft only");
+  expect(new TextDecoder().decode(zip["issue.txt"])).toBe(issue);
   expect(Buffer.compare(zip["screenshot-1.png"], png)).toBe(0);
 });
 test("chat creation, composer, search, profile and reset", async ({ page }) => {

@@ -4,13 +4,20 @@ import { makeArchive } from "./features/media/media";
 import MediaPicker from "./features/media/MediaPicker";
 import { useApp } from "./ui";
 import { isAndroid } from "./lib/platform";
-const address = !isAndroid && import.meta.env.VITE_SUPPORT_EMAIL?.trim();
+
+const address =
+  import.meta.env.VITE_SUPPORT_EMAIL?.trim() || "harshrajjha2008@gmail.com";
+const mailto = `mailto:${address}?subject=Snapgram%20support`;
+
 export default function Support() {
   const { t } = useApp();
   const [issue, setIssue] = useState("");
   const [files, setFiles] = useState([]);
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState("");
+  const emailDraft = issue.trim()
+    ? `${mailto}&body=${encodeURIComponent(issue)}`
+    : mailto;
   async function download() {
     try {
       const archive = await makeArchive(issue, files);
@@ -31,12 +38,22 @@ export default function Support() {
   }
   return (
     <div className="stack">
+      <p>
+        {t("Email us at ", "हमें ईमेल करें ")}
+        {isAndroid ? (
+          <strong>{address}</strong>
+        ) : (
+          <a className="link" href={emailDraft}>
+            {address}
+          </a>
+        )}
+      </p>
       {!review ? (
         <>
           <label>
             {t("How can we help?", "हम कैसे मदद कर सकते हैं?")}
             <textarea
-              rows="5"
+              rows="3"
               maxLength={1600}
               value={issue}
               onChange={(e) => setIssue(e.target.value)}
@@ -81,17 +98,9 @@ export default function Support() {
             <Download size={18} />
             {t("Download draft", "ड्राफ़्ट डाउनलोड करें")} (.zip)
           </button>
-          {address ? (
+          {!isAndroid ? (
             <>
-              <a
-                className="secondary"
-                href={
-                  "mailto:" +
-                  address +
-                  "?subject=Snapgram%20support&body=" +
-                  encodeURIComponent(issue)
-                }
-              >
+              <a className="secondary" href={emailDraft}>
                 <Mail size={18} />
                 {t("Open email app", "ईमेल ऐप खोलें")}
               </a>
@@ -105,8 +114,8 @@ export default function Support() {
           ) : (
             <p>
               {t(
-                "Support email is not configured. This draft stays on your device.",
-                "सपोर्ट ईमेल सेट नहीं है। ड्राफ़्ट आपके डिवाइस पर ही रहेगा।",
+                "Send your draft to the address above using your email app.",
+                "अपने ईमेल ऐप से ड्राफ़्ट ऊपर दिए गए पते पर भेजें।",
               )}
             </p>
           )}

@@ -420,8 +420,7 @@ body:has(dialog[open]) {
 .panel-head button:last-child {
   background: var(--soft);
 }
-.row,
-summary {
+.row {
   font-weight: 550;
   width: 100%;
   padding: 17px 2px;
@@ -432,8 +431,7 @@ summary {
 .row:last-child {
   border: none;
 }
-.row:hover,
-summary:hover {
+.row:hover {
   color: var(--green);
 }
 .row svg:last-child,
@@ -482,21 +480,10 @@ summary:hover {
 [aria-checked="true"] .switch:before {
   transform: translateX(20px);
 }
-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  list-style: none;
-}
-summary::-webkit-details-marker {
-  display: none;
-}
-details[open] svg {
-  transform: rotate(180deg);
-}
-details p {
-  padding: 12px 0;
+.legal h3 {
+  font-size: 1.05rem;
+  letter-spacing: normal;
+  margin-bottom: 5px;
 }
 .uploads {
   display: grid;
@@ -958,14 +945,7 @@ time {
     padding-left: 0;
   }
 }
-@media (max-width: 760px) {
-  .mast,
-  footer {
-    width: 90%;
-  }
-  .mast {
-    padding: 20px 0;
-  }
+@media (max-width: 950px) {
   .mast nav {
     gap: 4px;
   }
@@ -975,6 +955,15 @@ time {
   }
   .mast nav button:first-child span {
     display: none;
+  }
+}
+@media (max-width: 760px) {
+  .mast,
+  footer {
+    width: 90%;
+  }
+  .mast {
+    padding: 20px 0;
   }
   .brand {
     font-size: 1.3rem;
@@ -1094,7 +1083,7 @@ time {
     padding: 20px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .mast nav span {
     display: none;
   }

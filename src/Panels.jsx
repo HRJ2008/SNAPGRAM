@@ -10,7 +10,8 @@ import {
   Accessibility,
   ChevronRight,
   Play,
-  CircleHelp,
+  Headphones,
+  FileText,
   LogOut,
   UserRound,
   ShieldCheck,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { useApp, IconButton } from "./ui";
 import { db } from "./lib/supabase";
-import Help from "./Help";
+import { PrivacyPolicy, TermsOfService } from "./Legal";
 import Support from "./Support";
 
 export default function Panels({ stack, children, reset }) {
@@ -46,7 +47,6 @@ export default function Panels({ stack, children, reset }) {
     language: t("App language", "ऐप की भाषा"),
     access: t("Accessibility", "ऐक्सेसिबिलिटी"),
     animations: t("Animations", "एनिमेशन"),
-    help: t("Help center", "मदद केंद्र"),
     support: t("Contact support", "सपोर्ट से संपर्क करें"),
     terms: t("Terms of Service", "सेवा की शर्तें"),
     privacy: t("Privacy Policy", "प्राइवेसी पॉलिसी"),
@@ -158,45 +158,17 @@ export default function Panels({ stack, children, reset }) {
             </p>
           </>
         )}
-        {page === "help" && <Help />}
         {page === "support" && <Support />}
-        {page === "privacy" && (
-          <div className="stack">
-            <p>
-              {t(
-                "Calls use WebRTC. Supabase processes connection details. Direct calls can reveal your network address to the other person. Snapgram does not record calls.",
-                "कॉल WebRTC से होती हैं। Supabase कनेक्शन की जानकारी प्रोसेस करता है। सीधी कॉल में दूसरे व्यक्ति को आपका नेटवर्क पता दिख सकता है। Snapgram कॉल रिकॉर्ड नहीं करता।",
-              )}
-            </p>
-            <p>
-              {t(
-                "Language and accessibility preferences are stored in this browser.",
-                "भाषा और ऐक्सेसिबिलिटी इस ब्राउज़र में सेव होती हैं।",
-              )}
-            </p>
-            <p>
-              {t(
-                "Supabase processes your email, login, profile and messages. Signed-in users who search for your full username can see your name and username. Chat partners can also see your profile and shared messages. The service operator can access stored content. Messages are not end-to-end encrypted.",
-                "Supabase आपके ईमेल, लॉगिन, प्रोफ़ाइल और मैसेज का उपयोग करता है। साइन इन करने वाले लोग पूरा यूज़रनेम खोजकर आपका नाम और यूज़रनेम देख सकते हैं। चैट के सदस्य प्रोफ़ाइल और साझा मैसेज भी देख सकते हैं। सेवा संचालक सेव की गई सामग्री देख सकते हैं। मैसेज एंड-टू-एंड एन्क्रिप्टेड नहीं हैं।",
-              )}
-            </p>
-          </div>
-        )}
-        {page === "terms" && (
-          <p>
-            {t(
-              "Use Snapgram lawfully. Respect others’ privacy and only share content you have permission to send. Do not use the service for spam, harassment or impersonation. Keep a separate copy of anything important.",
-              "Snapgram का उपयोग कानून के अनुसार करें। दूसरों की प्राइवेसी का सम्मान करें। केवल अनुमति वाली सामग्री साझा करें। स्पैम, उत्पीड़न और किसी और के नाम का इस्तेमाल न करें। ज़रूरी डेटा की अलग कॉपी रखें।",
-            )}
-          </p>
-        )}
+        {page === "privacy" && <PrivacyPolicy />}
+        {page === "terms" && <TermsOfService />}
         {page === "settings" && (
           <>
             {row("profile", UserRound)}
             {row("language", Globe)}
             {row("access", Accessibility)}
-            {row("help", CircleHelp)}
+            {row("support", Headphones)}
             {row("privacy", ShieldCheck)}
+            {row("terms", FileText)}
             {!db && row("reset", Trash2)}
             <button className="row danger" onClick={leave}>
               <LogOut />
