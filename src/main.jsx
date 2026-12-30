@@ -2,8 +2,10 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/noto-sans-devanagari";
 import "./styles.css";
+import { isAndroid } from "./lib/platform";
 
-const isDownloadPage = /^\/downloads?\/*$/.test(window.location.pathname);
+const isDownloadPage =
+  !isAndroid && /^\/downloads?\/*$/.test(window.location.pathname);
 const root = createRoot(document.getElementById("root"));
 
 if (isDownloadPage) {
@@ -14,7 +16,7 @@ if (isDownloadPage) {
   import("./App").then(({ default: App }) => root.render(<App />));
 }
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+if (!isAndroid && import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch((error) => {
       console.error("Snapgram offline support could not be enabled:", error);

@@ -3,7 +3,8 @@ import { Download, Mail } from "lucide-react";
 import { makeArchive } from "./features/media/media";
 import MediaPicker from "./features/media/MediaPicker";
 import { useApp } from "./ui";
-const address = import.meta.env.VITE_SUPPORT_EMAIL?.trim();
+import { isAndroid } from "./lib/platform";
+const address = !isAndroid && import.meta.env.VITE_SUPPORT_EMAIL?.trim();
 export default function Support() {
   const { t } = useApp();
   const [issue, setIssue] = useState("");

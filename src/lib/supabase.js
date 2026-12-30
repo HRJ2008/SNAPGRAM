@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "./supabase-config.js";
+import { isAndroid } from "./platform";
 const { url, key } = publicConfig({
   VITE_SUPABASE_URL: import.meta.env?.VITE_SUPABASE_URL,
   VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -7,7 +8,15 @@ const { url, key } = publicConfig({
 function connect() {
   if (!url || !key) return null;
   try {
-    return createClient(url, key);
+    return createClient(
+      url,
+      key,
+      isAndroid
+        ? {
+            auth: { detectSessionInUrl: false },
+          }
+        : undefined,
+    );
   } catch {
     return null;
   }

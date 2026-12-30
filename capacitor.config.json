@@ -2,6 +2,9 @@
   "appId": "com.hrj2008.snapgram",
   "appName": "Snapgram",
   "webDir": "dist",
+  "android": {
+    "includePlugins": ["@capacitor/app"]
+  },
   "ios": {
     "contentInset": "automatic"
   }

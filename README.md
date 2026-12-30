@@ -64,7 +64,9 @@ The default uses Cloudflare STUN. For restrictive networks, provide a coturn ser
 
 [`/downloads`](https://snapgram-7n74.onrender.com/downloads) and `/download` list the latest stable [GitHub release](https://github.com/HRJ2008/SNAPGRAM/releases/latest). The universal Android APK supports Android 8 and later. Installer links activate only for uploaded assets with the expected Snapgram filename. iPhone users open Snapgram in Safari and choose **Share → Add to Home Screen**.
 
-The Capacitor app ID is `com.hrj2008.snapgram`. Android and iOS Google sign-in use the native browser and return through `com.hrj2008.snapgram://login-callback`. Add that exact URI under Supabase **Authentication → URL Configuration → Redirect URLs**. `npm run build:android` and `npm run build:ios` build the web bundle and sync it into the native projects. Open `ios/App/App.xcodeproj` in Xcode on macOS to run or archive the iOS app.
+The Capacitor app ID is `com.hrj2008.snapgram`. Android uses Credential Manager and Supabase ID token sign-in. Register an Android OAuth client in the Google Cloud project for the web client used by Supabase. Use the app ID and the SHA-1 fingerprint of the release certificate. The public web client ID in `SnapgramAndroidPlugin.java` must match Supabase. If Google sign-in is unavailable, users can enter an email code in the APK. Android has no browser fallback or URL callback.
+
+iOS Google sign-in uses the native browser and returns through `com.hrj2008.snapgram://login-callback`. Add that exact URI under Supabase **Authentication → URL Configuration → Redirect URLs** for iOS. `npm run build:android` and `npm run build:ios` build the web bundle and sync it into the native projects. Open `ios/App/App.xcodeproj` in Xcode on macOS to run or archive the iOS app. Tags beginning with `android-v` build only the signed APK as a workflow artifact for separate publication.
 
 The Windows and macOS Electron installers wrap the existing HTTPS website, so they preserve its Supabase origin and require an internet connection. Releases are built when a `v*` tag is pushed:
 

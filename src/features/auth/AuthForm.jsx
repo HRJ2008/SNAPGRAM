@@ -4,6 +4,7 @@ import "./auth.css";
 import { signInWithGoogle, requestEmailCode, verifyEmailCode } from "./auth";
 import { useApp } from "../../ui";
 import { db, googleEnabled } from "../../lib/supabase";
+import { isAndroid } from "../../lib/platform";
 
 export default function AuthForm() {
   const { t } = useApp();
@@ -71,6 +72,7 @@ export default function AuthForm() {
       }
     } catch (error) {
       // Never show raw provider errors, which can include request details.
+      if (action === "google" && isAndroid && error.code === "CANCELLED") return;
       if (error.status === 429 || error.code === "over_email_send_rate_limit") {
         setNotice(
           t(
@@ -78,6 +80,11 @@ export default function AuthForm() {
             "कुछ देर रुककर दोबारा कोशिश करें।",
           ),
         );
+      } else if (action === "google" && isAndroid) {
+        setNotice(t(
+          "Google sign-in couldn’t finish. Try again or use an email code below.",
+          "Google से साइन इन नहीं हुआ। फिर कोशिश करें या नीचे ईमेल कोड का इस्तेमाल करें।",
+        ));
       } else if (action === "verify" && error.code === "otp_expired") {
         setNotice(
           t(

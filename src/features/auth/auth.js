@@ -2,8 +2,11 @@ import { db, query } from "../../lib/supabase";
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { initializeNativeAuth, nativeRedirectUrl } from "./nativeAuth";
+import { isAndroid } from "../../lib/platform";
+import { signInWithAndroidGoogle } from "./androidAuth";
 
 export function signInWithGoogle() {
+  if (isAndroid) return signInWithAndroidGoogle(db.auth);
   if (Capacitor.isNativePlatform()) return signInWithGoogleNative();
   return query(
     db.auth.signInWithOAuth({

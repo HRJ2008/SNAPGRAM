@@ -2,6 +2,7 @@ import { App as NativeApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { db } from "../../lib/supabase";
+import { isAndroid } from "../../lib/platform";
 
 export const nativeRedirectUrl = "com.hrj2008.snapgram://login-callback";
 
@@ -33,7 +34,8 @@ async function completeSignIn(url) {
 }
 
 export function initializeNativeAuth() {
-  if (!Capacitor.isNativePlatform() || !db) return Promise.resolve();
+  if (isAndroid || !Capacitor.isNativePlatform() || !db)
+    return Promise.resolve();
   if (!setup) {
     setup = (async () => {
       await NativeApp.addListener("appUrlOpen", ({ url }) => {

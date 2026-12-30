@@ -13,6 +13,7 @@ import { db, partialConfig } from "./lib/supabase";
 import { useSession } from "./features/auth/AuthProvider";
 import AuthForm from "./features/auth/AuthForm";
 import { initializeNativeAuth } from "./features/auth/nativeAuth";
+import { isAndroid } from "./lib/platform";
 import Panels from "./Panels";
 const Messenger = lazy(() => import("./Messenger"));
 const defaults = {
@@ -146,10 +147,12 @@ export default function App() {
                 <Accessibility />
                 <span>{t("Accessibility", "ऐक्सेसिबिलिटी")}</span>
               </button>
-              <a href="/downloads" aria-label={t("Downloads", "डाउनलोड")}>
-                <Download aria-hidden="true" />
-                <span>{t("Downloads", "डाउनलोड")}</span>
-              </a>
+              {!isAndroid && (
+                <a href="/downloads" aria-label={t("Downloads", "डाउनलोड")}>
+                  <Download aria-hidden="true" />
+                  <span>{t("Downloads", "डाउनलोड")}</span>
+                </a>
+              )}
               <button
                 onClick={() => open("help")}
                 aria-label={t("Help", "मदद")}
