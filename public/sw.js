@@ -1,7 +1,8 @@
-const cacheName = "snapgram-shell-v1";
+const cacheName = "snapgram-shell-v2";
 const coreFiles = [
   "/",
   "/download",
+  "/downloads",
   "/manifest.webmanifest",
   "/snapgram.png",
   "/apple-touch-icon.png",

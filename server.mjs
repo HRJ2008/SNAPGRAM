@@ -34,7 +34,8 @@ app.post("/api/calls/ice", async (req,res) => {
     res.sendStatus(503);
   }
 });
-app.get("/download", (_req, res) => {
+app.get(["/download", "/downloads"], (_req, res) => {
+  res.set("Cache-Control", "no-cache");
   res.sendFile(fileURLToPath(new URL("./dist/download/index.html", import.meta.url)));
 });
 app.use(

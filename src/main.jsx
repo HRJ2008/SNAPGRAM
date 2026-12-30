@@ -3,8 +3,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/noto-sans-devanagari";
 import "./styles.css";
 
-const isDownloadPage =
-  window.location.pathname.replace(/\/+$/, "") === "/download";
+const isDownloadPage = /^\/downloads?\/*$/.test(window.location.pathname);
 const root = createRoot(document.getElementById("root"));
 
 if (isDownloadPage) {

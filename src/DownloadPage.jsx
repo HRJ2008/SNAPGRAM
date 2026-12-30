@@ -171,7 +171,12 @@ export default function DownloadPage() {
             icon={Smartphone}
             recommended={platform === "android"}
             loading={loading}
-            files={files([{ filename: "Snapgram-Android.apk" }])}
+            files={files([
+              {
+                filename: "Snapgram-Android.apk",
+                label: "Universal · Android 8+",
+              },
+            ])}
           />
           <PlatformCard
             name="Windows"

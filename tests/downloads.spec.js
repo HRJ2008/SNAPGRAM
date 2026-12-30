@@ -33,7 +33,10 @@ test("download page lists verified assets and recommends the detected OS", async
       },
     }),
   );
-  await page.goto("/download");
+  await page.goto("/downloads");
+  await expect(
+    page.getByRole("link", { name: "Download Snapgram-Android.apk" }),
+  ).toHaveAttribute("href", asset("Snapgram-Android.apk").browser_download_url);
   await expect(
     page.getByRole("heading", { name: "Download Snapgram" }),
   ).toBeVisible();

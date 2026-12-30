@@ -62,7 +62,7 @@ The default uses Cloudflare STUN. For restrictive networks, provide a coturn ser
 
 ### Downloads and native apps
 
-`/download` checks the public GitHub Releases API and only enables installer links for uploaded assets with the expected Snapgram filename. It currently offers the iPhone PWA; desktop and Android buttons stay disabled until a release contains those files. iPhone users open Snapgram in Safari and choose **Share → Add to Home Screen**. The PWA includes a web manifest, branded icons and a same-origin offline shell.
+[`/downloads`](https://snapgram-7n74.onrender.com/downloads) and `/download` list the latest stable [GitHub release](https://github.com/HRJ2008/SNAPGRAM/releases/latest). The universal Android APK supports Android 8 and later. Installer links activate only for uploaded assets with the expected Snapgram filename. iPhone users open Snapgram in Safari and choose **Share → Add to Home Screen**.
 
 The Capacitor app ID is `com.hrj2008.snapgram`. Android and iOS Google sign-in use the native browser and return through `com.hrj2008.snapgram://login-callback`. Add that exact URI under Supabase **Authentication → URL Configuration → Redirect URLs**. `npm run build:android` and `npm run build:ios` build the web bundle and sync it into the native projects. Open `ios/App/App.xcodeproj` in Xcode on macOS to run or archive the iOS app.
 
