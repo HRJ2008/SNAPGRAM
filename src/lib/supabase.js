@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "./supabase-config.js";
-import { isAndroid } from "./platform";
+import { isAndroid } from "./platform.js";
 const { url, key } = publicConfig({
   VITE_SUPABASE_URL: import.meta.env?.VITE_SUPABASE_URL,
   VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY,

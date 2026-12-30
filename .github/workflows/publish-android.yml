@@ -1,0 +1,57 @@
+name: Publish signed Android update
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Android tag build run ID
+        required: true
+        type: string
+      apk_sha256:
+        description: SHA-256 of the verified Snapgram-Android.apk
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      APK_SHA: ${{ inputs.apk_sha256 }}
+    steps:
+      - name: Verify the tag, build and signed artifact
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$APK_SHA" =~ ^[a-fA-F0-9]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > run.json
+          jq -e '.conclusion == "success" and .event == "push" and .path == ".github/workflows/release.yml"' run.json
+          tag=$(jq -r .head_branch run.json)
+          [[ "$tag" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$(jq -r .head_sha run.json)"
+          gh run download "$RUN_ID" --name snapgram-android
+          echo "$APK_SHA  Snapgram-Android.apk" | sha256sum --check
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs Snapgram-Android.apk > signer.txt
+          grep -Fi 'certificate SHA-256 digest: ddac5d35c1ef5ac81429feab47231dee367a3a84d50341f2d84fa126b05e1521' signer.txt
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Keep the existing desktop downloads unchanged
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/latest" > previous.json
+          previous=$(jq -r .tag_name previous.json)
+          for file in Snapgram-Setup.exe Snapgram-macOS-arm64.dmg Snapgram-macOS-x64.dmg; do
+            digest=$(jq -er --arg file "$file" '.assets[] | select(.name == $file) | .digest' previous.json)
+            gh release download "$previous" --pattern "$file"
+            echo "${digest#sha256:}  $file" | sha256sum --check
+          done
+          gh release create "$TAG" --verify-tag --latest \
+            --title "Snapgram Android ${TAG#android-}" \
+            --notes "Android update only. Desktop installers are unchanged from $previous." \
+            Snapgram-Android.apk Snapgram-Setup.exe Snapgram-macOS-arm64.dmg Snapgram-macOS-x64.dmg
