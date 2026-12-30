@@ -142,8 +142,7 @@ a {
   color: white;
   min-height: 52px;
 }
-.primary:not(:disabled):hover,
-.send:not(:disabled):hover {
+.primary:not(:disabled):hover {
   background: var(--hover);
 }
 .secondary,
@@ -1117,10 +1116,18 @@ button.bubble {
   color: var(--ink);
 }
 .send {
-  background: var(--action);
-  color: white;
+  background: #fff;
+  color: #080808;
   width: 40px;
   height: 40px;
+  align-self: flex-end;
+  margin-bottom: 1px;
+}
+.send:not(:disabled):hover {
+  background: #efefef;
+}
+.messenger[data-theme="light"] .send {
+  box-shadow: inset 0 0 0 1px #c9c9cf, 0 1px 4px #0001;
 }
 .picker {
   position: absolute;
@@ -1285,10 +1292,6 @@ button.bubble {
   .bubble {
     max-width: 90%;
     font-size: 0.96rem;
-  }
-  .send {
-    width: 41px;
-    height: 41px;
   }
   .panel {
     --inset: 20px;

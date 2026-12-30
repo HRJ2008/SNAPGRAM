@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Smile, SendHorizontal } from "lucide-react";
+import { Smile } from "lucide-react";
 import { useApp, IconButton } from "../../ui";
 
 const emoji = [
@@ -115,7 +115,12 @@ export default function MessageComposer({ send, drafts, id }) {
           aria-label={t("Send", "भेजें")}
           disabled={!text.trim() || busy}
         >
-          <SendHorizontal size={21} />
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M4.9 4.2 20.6 11a1.1 1.1 0 0 1 0 2L4.9 19.8A1.35 1.35 0 0 1 3 18.55V13.3L12 12 3 10.7V5.45A1.35 1.35 0 0 1 4.9 4.2Z"
+            />
+          </svg>
         </button>
       </div>
     </form>
