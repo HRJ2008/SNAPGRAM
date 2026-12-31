@@ -1,5 +1,16 @@
-import { useLayoutEffect, useRef } from "react";
-import { Clock, Check, CheckCheck, Ellipsis, RotateCw, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useChatTouch } from "../android/useChatTouch";
+import { isAndroid } from "../../lib/platform";
+import {
+  ArrowDown,
+  Reply,
+  Clock,
+  Check,
+  CheckCheck,
+  Ellipsis,
+  RotateCw,
+  X,
+} from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { EncryptedText } from "./Encryption";
 import { SharedMedia } from "./Media";
@@ -14,11 +25,20 @@ export default function MessageList({
   actions,
   outbox,
   change,
+  reply,
 }) {
   const { user, t, settings } = useApp();
   const { list, more, earlier, status, retry } = history;
   const view = useRef(null);
   const bottom = useRef(true);
+  const touch = useChatTouch();
+  const [away, setAway] = useState(false);
+  function jump() {
+    bottom.current = true;
+    if (virtual) windowed.scrollToIndex(rows.length - 1, { align: "end" });
+    else view.current.scrollTop = view.current.scrollHeight;
+    setAway(false);
+  }
   const previous = useRef(0);
   const byId = new Map(list.map((m) => [m.id, m]));
   const rows = search
@@ -55,7 +75,7 @@ export default function MessageList({
       else el.scrollTop = el.scrollHeight;
     }
   }, [rows.at(-1)?.id, search, rows[0]?.id]);
-  return (
+  const timeline = (
     <div
       className="messages"
       tabIndex={0}
@@ -63,6 +83,7 @@ export default function MessageList({
       onScroll={(e) => {
         const el = e.currentTarget;
         bottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+        if (isAndroid) setAway(!bottom.current);
       }}
     >
       {status === "error" && (
@@ -170,9 +191,19 @@ export default function MessageList({
                       }
                     : undefined
                 }
+                {...(isAndroid && canOpen
+                  ? touch(
+                      m,
+                      actions,
+                      !m.envelope && !m.attachment?.once ? reply : null,
+                    )
+                  : {})}
                 aria-pressed={selectable ? checked.includes(m.id) : undefined}
                 onClick={selectable ? () => toggle(m.id) : undefined}
               >
+                {canOpen && reply && (
+                  <Reply aria-hidden className="swipe-reply" size={20} />
+                )}
                 {canOpen && (
                   <button
                     className="message-more"
@@ -283,5 +314,21 @@ export default function MessageList({
         })}
       </div>
     </div>
+  );
+  return (
+    <>
+      {timeline}
+      {isAndroid && away && rows.length > 0 && (
+        <div className="jump-anchor">
+          <button
+            type="button"
+            onClick={jump}
+            aria-label={t("Jump to latest", "नए मैसेज पर जाएँ")}
+          >
+            <ArrowDown size={21} />
+          </button>
+        </div>
+      )}
+    </>
   );
 }

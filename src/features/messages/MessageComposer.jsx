@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Smile, X, Check, Paperclip, Mic } from "lucide-react";
+import { Smile, X, Check, Paperclip, Mic, Zap, Camera } from "lucide-react";
+import { isAndroid } from "../../lib/platform";
+import { QuickReplies } from "../android/QuickReplies";
 import { useAndroidBack } from "../../lib/androidBack";
 import { useApp, IconButton } from "../../ui";
 
@@ -30,6 +32,7 @@ export default function MessageComposer({
   signal,
   attach,
   record,
+  camera,
 }) {
   const { t } = useApp();
   const input = useRef(null);
@@ -40,9 +43,22 @@ export default function MessageComposer({
   const [picker, show] = useState(false);
   useAndroidBack(picker, () => show(false), 3);
   const [busy, setBusy] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const shortcut =
+    isAndroid && !editing && /^\/[\p{L}\p{M}\p{N}_-]{0,24}$/u.test(text);
+  function openReplies() {
+    show(false);
+    setShortcuts(true);
+  }
+  function insert(body) {
+    update(shortcut || !text.trim() ? body : text + " " + body);
+    setShortcuts(false);
+    requestAnimationFrame(() => input.current?.focus());
+  }
   const [error, setError] = useState(false);
   useEffect(() => {
-    if (matchMedia("(pointer:fine)").matches) input.current.focus();
+    if ((isAndroid && context) || matchMedia("(pointer:fine)").matches)
+      input.current.focus();
   }, []);
   function update(value) {
     setText(value);
@@ -71,7 +87,7 @@ export default function MessageComposer({
       input.current?.focus();
     }
   }
-  return (
+  const form = (
     <form
       className="composer"
       onSubmit={submit}
@@ -102,7 +118,32 @@ export default function MessageComposer({
           )}
         </p>
       )}
+      {shortcut && (
+        <button type="button" className="reply-hint" onClick={openReplies}>
+          <Zap size={18} />
+          {t("Quick replies", "तुरंत जवाब")} <b>{text}</b>
+        </button>
+      )}
       <div className="compose-row">
+        {isAndroid && !editing && !text.trim() && (
+          <IconButton
+            className="icon shortcut-key"
+            icon={Zap}
+            label={t("Quick replies", "तुरंत जवाब")}
+            onClick={openReplies}
+          />
+        )}
+        {isAndroid && camera && !editing && !text.trim() && (
+          <IconButton
+            className="icon camera-key"
+            icon={Camera}
+            label={t("Camera", "कैमरा")}
+            onClick={() => {
+              show(false);
+              camera();
+            }}
+          />
+        )}
         {attach && !editing && (
           <IconButton
             className="icon attach"
@@ -149,7 +190,12 @@ export default function MessageComposer({
           onBlur={() => signal(false)}
           onChange={(e) => update(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)
+            if (
+              e.key === "Enter" &&
+              (!isAndroid || e.ctrlKey) &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing
+            )
               submit(e);
           }}
         />
@@ -184,5 +230,17 @@ export default function MessageComposer({
         </button>
       </div>
     </form>
+  );
+  return (
+    <>
+      {isAndroid && shortcuts && (
+        <QuickReplies
+          initial={shortcut ? text.slice(1) : ""}
+          close={() => setShortcuts(false)}
+          insert={insert}
+        />
+      )}
+      {form}
+    </>
   );
 }

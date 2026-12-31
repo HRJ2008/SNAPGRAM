@@ -12,6 +12,7 @@ import {
   Camera,
 } from "lucide-react";
 import { IconButton, useApp } from "../../ui";
+import { isAndroid } from "../../lib/platform";
 import {
   openMedia,
   download,
@@ -67,10 +68,44 @@ export function Preview({ file, kind }) {
       </strong>
     );
   if (kind === "voice")
-    return <audio controls src={url} controlsList="nodownload" />;
+    return isAndroid ? (
+      <VoicePlayer url={url} />
+    ) : (
+      <audio controls src={url} controlsList="nodownload" />
+    );
   if (kind === "video")
     return <video playsInline controls controlsList="nodownload" src={url} />;
   return <img src={url} alt={kind === "gif" ? "GIF" : "Photo"} />;
+}
+
+function VoicePlayer({ url }) {
+  const { t } = useApp();
+  const audio = useRef(null);
+  const [rate, setRate] = useState(1);
+  return (
+    <>
+      <audio ref={audio} controls src={url} controlsList="nodownload" />
+      <div
+        className="voice-rates"
+        role="group"
+        aria-label={t("Playback speed", "चलाने की गति")}
+      >
+        {[1, 1.5, 2].map((speed) => (
+          <button
+            key={speed}
+            type="button"
+            aria-pressed={rate === speed}
+            onClick={() => {
+              audio.current.playbackRate = speed;
+              setRate(speed);
+            }}
+          >
+            {speed}×
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }
 
 const badges = {

@@ -205,6 +205,7 @@ export function useSignals(chat, user, t, lang, members) {
       : 0;
   return {
     signal,
+    receipts,
     label: chat.blocked ? "" : label,
     typing,
     seen: minimum("seen"),

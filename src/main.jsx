@@ -3,6 +3,10 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/noto-sans-devanagari";
 import "./styles.css";
 import { isAndroid } from "./lib/platform";
+if (isAndroid) {
+  document.documentElement.classList.add("android");
+  import("./features/android/android.css");
+}
 
 if (import.meta.env.PROD && location.protocol === "https:" && !isAndroid) {
   const last = {};

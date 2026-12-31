@@ -10,6 +10,7 @@ import { useApp, read, save, Avatar } from "./ui";
 import {
   samples,
   inbox,
+  inboxCursor,
   mergeChats,
   pageSize,
   localSend,
@@ -27,6 +28,7 @@ import { useAvailability, useDelivered } from "./features/messages/useSignals";
 import Panels from "./Panels";
 import "./settings.css";
 import "./mobile.css";
+import { useInboxMarks } from "./features/android/inboxMarks";
 
 export default function Messenger({ stack, initialProfile, initial }) {
   const { user, t, close, open, settings } = useApp();
@@ -71,6 +73,9 @@ export default function Messenger({ stack, initialProfile, initial }) {
     !db && matchMedia("(min-width: 761px)").matches ? chats[0]?.chat_id : null,
   );
   const [feedback, notify] = useState("");
+  const marks = useInboxMarks(notify);
+  const savedIds = useRef([]);
+  savedIds.current = [...new Set([...marks.pins, ...marks.favorites])];
   const [error, setError] = useState(false);
   const [revision, retry] = useState(0);
   const [more, setMore] = useState(initial?.length === pageSize);
@@ -134,8 +139,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
         const snapshot = new Map(byId.current);
         let rows = await inbox(null, null, after);
         if (!active) return;
-        const boundary =
-          after ?? Array.from(snapshot.values()).at(-1)?.activity;
+        const boundary = after ?? inboxCursor(Array.from(snapshot.values()));
         const pages = [...rows];
         while (
           boundary > 0 &&
@@ -145,6 +149,17 @@ export default function Messenger({ stack, initialProfile, initial }) {
           rows = await inbox(rows.at(-1).activity, null, boundary);
           if (!active) return;
           pages.push(...rows);
+        }
+        const pageCount = pages.length;
+        const known = new Set(pages.map((row) => row.chat_id));
+        const missing = savedIds.current.filter((id) => !known.has(id));
+        if (missing.length) {
+          const extra = await inbox(null, missing);
+          if (!active) return;
+          for (const row of extra) {
+            if (!known.has(row.chat_id))
+              pages.push({ ...row, supplemental: true });
+          }
         }
         for (const row of pages)
           if (
@@ -157,7 +172,8 @@ export default function Messenger({ stack, initialProfile, initial }) {
           const present = new Set(pages.map((c) => c.chat_id));
           for (const row of snapshot.values()) {
             if (
-              row.activity >= boundary &&
+              (row.activity >= boundary ||
+                (row.supplemental && missing.includes(row.chat_id))) &&
               !present.has(row.chat_id) &&
               row === byId.current.get(row.chat_id)
             )
@@ -166,7 +182,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
         }
         merge(pages);
         setLoaded(true);
-        if (!byId.current.size) setMore(pages.length >= pageSize);
+        if (!byId.current.size) setMore(pageCount >= pageSize);
         if (ready) setError(false);
       } catch {
         if (active) setError(true);
@@ -232,6 +248,8 @@ export default function Messenger({ stack, initialProfile, initial }) {
             try {
               const rows = await inbox(null, row.chat_id);
               if (active) {
+                if (known?.supplemental && rows[0]?.activity === known.activity)
+                  rows[0].supplemental = true;
                 merge(rows);
                 if (
                   rows[0] &&
@@ -279,7 +297,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
   async function loadMore() {
     setPaging(true);
     try {
-      const rows = await inbox(chats.at(-1)?.activity);
+      const rows = await inbox(inboxCursor(chats));
       merge(rows);
       setMore(rows.length === pageSize);
     } catch {
@@ -364,6 +382,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
         setData((old) => ({ ...old, chats: updateRows(old.chats) }));
       } else local({ ...data, chats: updateRows(chats) });
       if (remove) {
+        marks.forget(targets);
         await outbox.forget(targets);
         for (const id of ids) {
           cache.remove(id);
@@ -409,6 +428,8 @@ export default function Messenger({ stack, initialProfile, initial }) {
     >
       <aside>
         <ChatList
+          marks={marks}
+          drafts={drafts.current}
           compact={compact}
           settingsPage={inSettings ? stack[1] || "settings" : null}
           {...{
@@ -459,6 +480,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
         <ChatView
           covered={covered}
           key={chat.chat_id + ":" + (chat.cleared_through ?? 0)}
+          marks={marks}
           cache={cache}
           preference={preference}
           onShared={onShared}

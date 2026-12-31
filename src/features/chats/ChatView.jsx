@@ -41,7 +41,10 @@ import { deviceDB } from "../messages/deviceStore";
 import { trustKey } from "../messages/sealed";
 import MessageComposer from "../messages/MessageComposer";
 import { useAndroidBack } from "../../lib/androidBack";
+import { isAndroid } from "../../lib/platform";
+import ChatPattern from "../android/ChatPattern";
 export default function ChatView({
+  marks,
   covered,
   chat,
   exit,
@@ -145,12 +148,16 @@ export default function ChatView({
     return updated;
   }
   const [checked, setChecked] = useState(null);
-  useAndroidBack(!covered, () => {
-    if (checked) setChecked(null);
-    else if (search !== null) setSearch(null);
-    else if (context) setContext(null);
-    else exit();
-  }, 1);
+  useAndroidBack(
+    !covered,
+    () => {
+      if (checked) setChecked(null);
+      else if (search !== null) setSearch(null);
+      else if (context) setContext(null);
+      else exit();
+    },
+    1,
+  );
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   function toggle(id) {
@@ -214,6 +221,9 @@ export default function ChatView({
   }
   return (
     <section className="chat" data-wall={chat.wallpaper || "default"}>
+      {isAndroid && (!chat.wallpaper || chat.wallpaper === "default") && (
+        <ChatPattern />
+      )}
       <header className="chat-head">
         <IconButton
           icon={ArrowLeft}
@@ -227,6 +237,13 @@ export default function ChatView({
             {signals.label && (
               <span className={signals.typing ? "typing" : ""} role="status">
                 {signals.label}
+              </span>
+            )}
+            {isAndroid && db && !signals.label && !chat.blocked && (
+              <span>
+                {chat.group_name
+                  ? Object.values(members).join(", ")
+                  : chat.peer.snapgram_id && "@" + chat.peer.snapgram_id}
               </span>
             )}
             {!db && <span>{t("No delivery", "मैसेज नहीं भेजे जाएँगे")}</span>}
@@ -247,6 +264,7 @@ export default function ChatView({
           </>
         )}
         <IconButton
+          className={isAndroid ? "icon search-toggle" : "icon"}
           aria-expanded={search !== null}
           icon={search === null ? Search : X}
           label={t("Search messages", "मैसेज खोजें")}
@@ -261,6 +279,7 @@ export default function ChatView({
               () => open("info"),
             ],
             [Search, t("Search", "खोजें"), () => setSearch("")],
+            ...marks.actions(chat.chat_id),
             [CheckSquare, t("Select messages", "मैसेज चुनें"), () => setChecked([])],
             [
               chat.muted ? Bell : BellOff,
@@ -391,6 +410,16 @@ export default function ChatView({
         />
       )}
       <MessageList
+        reply={
+          isAndroid &&
+          db &&
+          !chat.blocked &&
+          secure.trusted === null &&
+          !secure.error &&
+          !context
+            ? (message) => setContext({ kind: "reply", message })
+            : null
+        }
         history={{
           ...visible,
           list: [...visible.list.filter(live), ...pending],
@@ -414,6 +443,8 @@ export default function ChatView({
             )
           }
           message={actionMessage}
+          signals={signals}
+          members={chat.group_name ? members : null}
           encrypted={!!secure.trusted}
           blocked={chat.blocked}
           close={() => setActionId(null)}
@@ -500,7 +531,16 @@ export default function ChatView({
         <MessageComposer
           key={context?.kind + ":" + context?.message.id}
           attach={db && !secure.trusted ? () => setTool("attach") : null}
-          record={db && secure.trusted === null && !secure.error ? () => setTool("voice") : null}
+          record={
+            db && secure.trusted === null && !secure.error
+              ? () => setTool("voice")
+              : null
+          }
+          camera={
+            db && secure.trusted === null && !secure.error
+              ? () => setTool("camera")
+              : null
+          }
           signal={signals.signal}
           context={context}
           cancel={() => setContext(null)}

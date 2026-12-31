@@ -18,7 +18,16 @@ import {
   MessageCircle,
   MessageSquarePlus,
   MessagesSquare,
+  Pin,
+  Archive,
+  Mail,
+  Heart,
+  Bell,
+  Check,
 } from "lucide-react";
+import { isAndroid } from "../../lib/platform";
+import { Sheet } from "../messages/Media";
+import { useChatTouch } from "../android/useChatTouch";
 import { useAndroidBack } from "../../lib/androidBack";
 import { useApp, Brand, IconButton, Avatar } from "../../ui";
 import { useExpiry } from "../messages/useHistorySearch";
@@ -31,6 +40,8 @@ import { SettingsMenu } from "../../Panels";
 import CallsPane from "../calls/CallsPane";
 
 export default function ChatList({
+  marks,
+  drafts,
   compact,
   settingsPage,
   profile,
@@ -47,7 +58,10 @@ export default function ChatList({
   loaded,
   create,
 }) {
-  const { open, t, settings, leave, close, showSetting } = useApp();
+  const { open, t, settings, leave, close, showSetting, user } = useApp();
+  const [held, hold] = useState(null);
+  const touch = useChatTouch();
+  const active = held && chats.find((c) => c.chat_id === held);
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState("all");
   const archived = category === "archived";
@@ -95,11 +109,19 @@ export default function ChatList({
       !!c.archived === archived &&
       (category !== "unread" || c.unread) &&
       (category !== "groups" || c.group_name) &&
+      (category !== "favorites" || marks.favorites.includes(c.chat_id)) &&
       ([c.peer.display_name, c.last && live(c.last) ? c.last.body : ""].some(
         (v) => v?.toLowerCase().includes(term),
       ) ||
         (normalized && c.peer.snapgram_id?.toLowerCase().includes(normalized))),
   );
+  if (isAndroid && marks.pins.length) {
+    const rank = (c) =>
+      marks.pins.includes(c.chat_id)
+        ? marks.pins.indexOf(c.chat_id)
+        : marks.pins.length;
+    results.sort((a, b) => rank(a) - rank(b));
+  }
   const lookup =
     db &&
     validUsername(username) &&
@@ -204,6 +226,46 @@ export default function ChatList({
   return (
     <>
       {rail}
+      {isAndroid && active && (
+        <Sheet title={active.peer.display_name} close={() => hold(null)}>
+          <div>
+            {[
+              ...marks.actions(held),
+              [
+                active.muted ? Bell : BellOff,
+                active.muted ? t("Unmute", "म्यूट हटाएँ") : t("Mute", "म्यूट करें"),
+                () => onChange(active.muted ? "unmute" : "mute", [held]),
+              ],
+              ...(active.unread
+                ? [
+                    [
+                      CheckCheck,
+                      t("Mark as read", "पढ़ा मानें"),
+                      () => onChange("read", [held]),
+                    ],
+                  ]
+                : []),
+              [
+                ListChecks,
+                t("Select chats", "चैट चुनें"),
+                () => setChecked([held]),
+              ],
+            ].map(([Icon, label, run]) => (
+              <button
+                className="row"
+                key={label}
+                onClick={() => {
+                  hold(null);
+                  run();
+                }}
+              >
+                <Icon size={21} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
       <div className="conversation-pane">
         {showCalls ? (
           <CallsPane
@@ -257,7 +319,11 @@ export default function ChatList({
                   type="search"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
-                  placeholder={t("Search chats or username", "चैट या यूज़रनेम खोजें")}
+                  placeholder={
+                    isAndroid && !compact
+                      ? t("Search chats", "चैट खोजें")
+                      : t("Search chats or username", "चैट या यूज़रनेम खोजें")
+                  }
                   aria-label={t("Search chats", "चैट खोजें")}
                 />
               </label>
@@ -287,21 +353,43 @@ export default function ChatList({
                   {[
                     ["all", t("All", "सभी")],
                     ["unread", t("Unread", "बिना पढ़े")],
+                    ...(isAndroid
+                      ? [["favorites", t("Favourites", "पसंदीदा")]]
+                      : []),
                     ...(db
                       ? [
                           ["groups", t("Groups", "ग्रुप")],
                           ["archived", t("Archived", "आर्काइव")],
                         ]
                       : []),
-                  ].map(([key, label]) => (
-                    <button
-                      key={key}
-                      aria-pressed={category === key}
-                      onClick={() => setCategory(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  ].map(([key, label]) => {
+                    const Icon =
+                      isAndroid &&
+                      (key === "archived" || !compact) &&
+                      {
+                        archived: Archive,
+                        groups: Users,
+                        favorites: Heart,
+                        unread: Mail,
+                      }[key];
+                    return (
+                      <button
+                        key={key}
+                        title={Icon ? label : undefined}
+                        aria-pressed={category === key}
+                        onClick={() => setCategory(key)}
+                      >
+                        {Icon ? (
+                          <>
+                            <Icon size={17} />
+                            <span className="sr">{label}</span>
+                          </>
+                        ) : (
+                          label
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -319,11 +407,27 @@ export default function ChatList({
                 />
               )}
               {results.map((c) => {
+                const draft = isAndroid && drafts.get(c.chat_id)?.trim();
                 const queued = pending.findLast((m) => m.chat_id === c.chat_id);
                 const date = c.last && new Date(c.last.created_at);
+                const indicators = (
+                  <>
+                    {c.muted && (
+                      <BellOff size={15} aria-label={t("Muted", "म्यूट")} />
+                    )}
+                    {c.unread && !c.muted && (
+                      <span
+                        className="unread"
+                        role="img"
+                        aria-label={t("Unread", "बिना पढ़े")}
+                      />
+                    )}
+                  </>
+                );
                 return (
                   <button
                     className="entry"
+                    {...(isAndroid && !checked ? touch(c.chat_id, hold) : {})}
                     key={c.chat_id}
                     aria-current={c.chat_id === selected}
                     aria-pressed={
@@ -349,14 +453,30 @@ export default function ChatList({
                     <span className="cell">
                       <strong>{c.peer.display_name}</strong>
                       <span>
-                        {queued
-                          ? (queued.failed
-                              ? t("Failed · ", "विफल · ")
-                              : t("Sending · ", "भेज रहे हैं · ")) + queued.body
-                          : c.last && !live(c.last)
-                            ? t("Message expired", "मैसेज समाप्त हुआ")
-                            : c.last?.body ||
-                              t("No messages yet", "अभी कोई मैसेज नहीं")}
+                        {draft ? (
+                          <>
+                            <b className="draft-label">
+                              {t("Draft", "ड्राफ़्ट")} ·{" "}
+                            </b>
+                            {draft}
+                          </>
+                        ) : queued ? (
+                          (queued.failed
+                            ? t("Failed · ", "विफल · ")
+                            : t("Sending · ", "भेज रहे हैं · ")) + queued.body
+                        ) : c.last && !live(c.last) ? (
+                          t("Message expired", "मैसेज समाप्त हुआ")
+                        ) : isAndroid &&
+                          c.last?.sender_id === user.id &&
+                          !c.last.deleted_at ? (
+                          <>
+                            <Check size={15} className="preview-sent" />{" "}
+                            {c.last.body}
+                          </>
+                        ) : (
+                          c.last?.body ||
+                          t("No messages yet", "अभी कोई मैसेज नहीं")
+                        )}
                       </span>
                     </span>
                     <span className="meta">
@@ -370,15 +490,25 @@ export default function ChatList({
                               day: "numeric",
                               month: "short",
                             }))}
-                      {c.muted && (
-                        <BellOff size={15} aria-label={t("Muted", "म्यूट")} />
-                      )}
-                      {c.unread && !c.muted && (
-                        <span
-                          className="unread"
-                          role="img"
-                          aria-label={t("Unread", "बिना पढ़े")}
-                        />
+                      {isAndroid ? (
+                        <span className="chat-badges">
+                          {marks.pins.includes(c.chat_id) && (
+                            <Pin
+                              size={14}
+                              aria-label={t("Pinned", "पिन की गई")}
+                            />
+                          )}
+                          {marks.favorites.includes(c.chat_id) && (
+                            <Heart
+                              size={14}
+                              fill="currentColor"
+                              aria-label={t("Favourite", "पसंदीदा")}
+                            />
+                          )}
+                          {indicators}
+                        </span>
+                      ) : (
+                        indicators
                       )}
                     </span>
                   </button>
@@ -396,22 +526,27 @@ export default function ChatList({
                           "No matches in loaded chats",
                           "लोड की गई चैट में कुछ नहीं मिला",
                         )
-                      : archived
+                      : category === "favorites"
                         ? t(
-                            "No archived chats on this page",
-                            "इस पेज पर आर्काइव चैट नहीं हैं",
+                            "Long-press a chat to add it to favourites.",
+                            "पसंदीदा में जोड़ने के लिए चैट को दबाकर रखें।",
                           )
-                        : category === "groups"
+                        : archived
                           ? t(
-                              "No groups on this page",
-                              "इस पेज पर कोई ग्रुप नहीं है",
+                              "No archived chats on this page",
+                              "इस पेज पर आर्काइव चैट नहीं हैं",
                             )
-                          : category === "unread"
-                            ? t("All caught up", "सभी पढ़े गए")
-                            : t(
-                                "No chats yet. Start a new chat.",
-                                "अभी कोई चैट नहीं। नई चैट शुरू करें।",
-                              )}
+                          : category === "groups"
+                            ? t(
+                                "No groups on this page",
+                                "इस पेज पर कोई ग्रुप नहीं है",
+                              )
+                            : category === "unread"
+                              ? t("All caught up", "सभी पढ़े गए")
+                              : t(
+                                  "No chats yet. Start a new chat.",
+                                  "अभी कोई चैट नहीं। नई चैट शुरू करें।",
+                                )}
                 </div>
               )}
               {more && (

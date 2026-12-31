@@ -10,7 +10,11 @@ import {
   ChevronLeft,
   Pin,
   PinOff,
+  Info,
+  Check,
+  CheckCheck,
 } from "lucide-react";
+import { isAndroid } from "../../lib/platform";
 import { useApp, IconButton } from "../../ui";
 import { starMessages } from "../chats/actions";
 
@@ -28,8 +32,10 @@ export default function MessageActions({
   paging,
   blocked,
   encrypted,
+  signals,
+  members,
 }) {
-  const { t, user } = useApp();
+  const { t, user, settings } = useApp();
   const dialog = useRef(null);
   const [page, setPage] = useState("actions");
   const [busy, setBusy] = useState(false);
@@ -55,14 +61,22 @@ export default function MessageActions({
   }
   const mine = message.sender_id === user.id;
   const title =
-    page === "delete"
-      ? t("Delete for everyone", "सभी के लिए हटाएँ")
-      : page === "forward"
-        ? t("Forward to", "आगे भेजें")
-        : t("Message actions", "मैसेज के विकल्प");
+    page === "info"
+      ? t("Message info", "मैसेज की जानकारी")
+      : page === "delete"
+        ? t("Delete for everyone", "सभी के लिए हटाएँ")
+        : page === "forward"
+          ? t("Forward to", "आगे भेजें")
+          : t("Message actions", "मैसेज के विकल्प");
   const actions = [
     !blocked &&
       !encrypted && [Reply, t("Reply", "जवाब दें"), () => compose("reply")],
+    isAndroid &&
+      mine && [
+        Info,
+        t("Message info", "मैसेज की जानकारी"),
+        () => setPage("info"),
+      ],
     !message.envelope && [
       Copy,
       t("Copy", "कॉपी करें"),
@@ -104,7 +118,12 @@ export default function MessageActions({
       ref={dialog}
       className="panel-dialog message-actions"
       aria-labelledby="action-title"
-      onCancel={close}
+      onCancel={(event) => {
+        if (isAndroid && page !== "actions") {
+          event.preventDefault();
+          setPage("actions");
+        } else close();
+      }}
       onClick={(e) => {
         if (e.target === dialog.current) close();
       }}
@@ -123,6 +142,45 @@ export default function MessageActions({
         </div>
         <div className="panel-body">
           <p className="quote">{message.body}</p>
+          {page === "info" && (
+            <div className="receipts">
+              <div>
+                <Check size={20} />
+                {t("Sent", "भेजा गया")}
+                <time>
+                  {new Date(message.created_at).toLocaleString(settings.lang)}
+                </time>
+              </div>
+              {(members
+                ? Object.entries(members).filter(([id]) => id !== user.id)
+                : [[null, t("Recipient", "प्राप्तकर्ता")]]
+              ).map(([id, label]) => {
+                const row = id ? signals.receipts[id] : signals;
+                const read = row?.seen >= message.id,
+                  delivered = read || row?.delivered >= message.id;
+                return (
+                  <div key={id || "contact"}>
+                    {delivered ? (
+                      <CheckCheck
+                        size={20}
+                        className={read ? "ticks seen" : ""}
+                      />
+                    ) : (
+                      <Check size={20} />
+                    )}
+                    {label}
+                    <span>
+                      {read
+                        ? t("Read", "पढ़ा गया")
+                        : delivered
+                          ? t("Delivered", "पहुँचा")
+                          : t("Unconfirmed", "पुष्टि बाकी है")}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {page === "actions" && (
             <>
               {!blocked && (

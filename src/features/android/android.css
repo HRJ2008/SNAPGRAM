@@ -1,0 +1,767 @@
+/* This stylesheet is loaded by the Android client only. */
+.android body {
+  overscroll-behavior: none;
+}
+.android .messenger[data-theme="night"] {
+  --canvas: #0c151b;
+  --surface: #1d2c34;
+  --soft: #18252d;
+  --line: #26343c;
+  --selected: #103f37;
+  --green: #68edbe;
+  --sent: #085649;
+  --sent-time: #b0e1ce;
+  --fab: #56e7b4;
+  --fab-ink: #06332d;
+  --wall: #081319;
+  --pattern: #a1cabd;
+  --shadow: 0 10px 24px #0003;
+}
+.android .messenger[data-theme="light"] {
+  --canvas: #fff;
+  --surface: #fff;
+  --soft: #f1f5f4;
+  --line: #e3ebe8;
+  --selected: #d4f6e8;
+  --green: #006e50;
+  --sent: #cbf7de;
+  --fab: #007b5a;
+  --fab-ink: #fff;
+  --wall: #eff5ed;
+  --pattern: #427664;
+}
+.android.contrast .messenger {
+  --muted: var(--ink);
+  --line: var(--ink);
+}
+.android .messenger :is(button, input, textarea) {
+  touch-action: manipulation;
+}
+.android .messenger button:active:not(:disabled) {
+  transform: scale(0.966);
+}
+.android .messenger .avatar {
+  background: linear-gradient(135deg, #daf7e4, #9eedc7);
+  color: #125941;
+  font-size: 1.05rem;
+  font-weight: 740;
+  letter-spacing: -0.025em;
+}
+.android .messenger .color1 {
+  background: linear-gradient(135deg, #ede6ff, #cdc1ff);
+  color: #553c97;
+}
+.android .messenger .color2 {
+  background: linear-gradient(135deg, #ffefcc, #ffcbac);
+  color: #843c24;
+}
+.android .messenger .color3 {
+  background: linear-gradient(135deg, #d6efff, #a9d4fa);
+  color: #225384;
+}
+.android .messenger .color4 {
+  background: linear-gradient(135deg, #ffe5ee, #ffbed2);
+  color: #82344c;
+}
+.android .messenger .me .avatar {
+  font-size: 0.85rem;
+}
+.android .messenger .profile-summary .avatar {
+  font-size: 2rem;
+}
+.android .messenger .call-stage .avatar {
+  font-size: 2.4rem;
+}
+.android .draft-label {
+  color: var(--green);
+}
+.android .preview-sent {
+  vertical-align: middle;
+}
+.android .chat-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.android .entry .meta {
+  font-variant-numeric: tabular-nums;
+}
+.android .entry:has(.unread) .cell strong {
+  font-weight: 775;
+}
+.android .entry:has(.unread) .cell span {
+  color: var(--ink);
+  font-weight: 520;
+}
+.android .messenger .chat[data-wall="default"] {
+  background:
+    radial-gradient(
+      ellipse at top left,
+      color-mix(in srgb, var(--green) 6%, transparent),
+      transparent 70%
+    ),
+    var(--wall);
+}
+.android .chat {
+  position: relative;
+  isolation: isolate;
+}
+.android .chat-pattern {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: var(--pattern);
+  opacity: 0.1;
+}
+.android .chat-pattern svg {
+  stroke-width: 1.55;
+}
+.android.contrast .chat-pattern {
+  display: none;
+}
+.android .chat-head {
+  box-shadow: 0 2px 8px #0000000b;
+  z-index: 2;
+}
+.android .chat-head .person .cell strong {
+  letter-spacing: -0.015em;
+}
+.android .chat-head .person .cell span {
+  font-weight: 460;
+}
+.android .messages {
+  overflow-x: hidden;
+}
+.android .messages .bubble {
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+  transition: transform 0.16s ease-out;
+}
+.android .bubble > span:has(.media-link) {
+  display: block;
+}
+.android .bubble .media-link {
+  position: relative;
+  min-height: 44px;
+}
+.android .messages .bubble[data-swiping] {
+  transform: translateX(var(--swipe));
+  transition: none;
+}
+.android .swipe-reply {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: calc(50% - 17px);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  opacity: 0;
+}
+.android [data-swiping] .swipe-reply {
+  opacity: 0.6;
+}
+.android [data-swiping="ready"] .swipe-reply {
+  background: var(--fab);
+  color: var(--fab-ink);
+  opacity: 1;
+}
+.android .jump-anchor {
+  position: relative;
+  height: 0;
+  z-index: 1;
+}
+.android .jump-anchor button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  bottom: 10px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  background: var(--surface);
+  color: var(--green);
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+}
+.android .composer {
+  position: relative;
+  z-index: 1;
+}
+.android .compose-row .camera-key {
+  order: 2;
+}
+.android .compose-row .shortcut-key {
+  order: 3;
+  color: var(--green);
+}
+.android .compose-row .shortcut-key svg {
+  fill: color-mix(in srgb, var(--green) 20%, transparent);
+}
+.android .composer .replying,
+.android .reply-hint {
+  padding: 9px 13px;
+  background: var(--surface);
+  border-radius: 16px;
+  margin: 0 0 6px;
+}
+.android .reply-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  color: var(--green);
+  font-weight: 650;
+}
+.android .reply-hint b {
+  max-width: 45%;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.android .shortcut-list .inline {
+  border-top: 1px solid var(--line);
+  gap: 2px;
+}
+.android .shortcut {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 14px 0;
+}
+.android .shortcut strong {
+  display: flex;
+  align-items: center;
+  color: var(--green);
+  gap: 5px;
+}
+.android .shortcut span {
+  font-size: 0.94rem;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.android .chat-sheet small {
+  color: var(--muted);
+}
+.android .voice-rates {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.android .voice-rates button {
+  background: var(--soft);
+  padding: 10px 18px;
+  border-radius: 22px;
+  font-weight: 700;
+}
+.android .voice-rates [aria-pressed="true"] {
+  color: var(--green);
+  background: var(--selected);
+}
+.android .receipts > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.android .receipts :is(span, time) {
+  font-size: 0.85rem;
+  margin-left: auto;
+  text-align: right;
+  color: var(--muted);
+}
+.android .panel-head h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.android .panel-dialog .row > svg:first-child {
+  margin-left: 0;
+}
+.android .tools .filters button:has(svg) {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding-inline: 0;
+}
+.android .panel-dialog .action-list {
+  max-height: 65dvh;
+}
+.android .chat-sheet .share-grid button {
+  font-size: 0.81rem;
+  background: transparent;
+  padding: 6px 2px;
+  gap: 8px;
+}
+.android .share-grid button svg {
+  width: 47px;
+  height: 47px;
+  padding: 12px;
+  border-radius: 17px;
+  color: #097052;
+  background: #caf5e4;
+}
+.android .share-grid button:nth-child(4n + 2) svg {
+  background: #e7ddff;
+  color: #6945b6;
+}
+.android .share-grid button:nth-child(4n + 3) svg {
+  background: #d3eaff;
+  color: #225eab;
+}
+.android .share-grid button:nth-child(4n) svg {
+  background: #ffe1d7;
+  color: #a14032;
+}
+.android .message-actions .quote {
+  max-height: 5em;
+}
+.android .message-actions .reactions {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 26px;
+}
+.android .reactions button {
+  padding: 6px 0;
+  font-size: clamp(1.1rem, 5.7vw, 1.5rem);
+}
+.android .message-actions .row {
+  padding: 14px 3px;
+  border-bottom: 0;
+}
+.android .message-actions .row:not(.danger) svg {
+  color: var(--green);
+}
+.android .messenger .panel-dialog .panel-head h2 {
+  font-size: 1.25rem;
+}
+.android .action-list button {
+  min-height: 46px;
+}
+.android
+  .chat-head
+  .action-list
+  button:nth-last-child(-n + 3):not(:last-child) {
+  color: var(--ink);
+}
+.android .action-list {
+  box-shadow: 0 10px 30px #0003;
+  border-radius: 20px;
+}
+.android .chat-list .entry:active {
+  background: var(--selected);
+}
+.android .call-row {
+  padding: 13px 0;
+}
+.android .call-row .cell {
+  overflow: hidden;
+}
+.android .call-row .cell span {
+  font-size: 0.82rem;
+}
+.android .call-row .avatar {
+  width: 46px;
+  height: 46px;
+}
+
+@media (max-width: 760px) {
+  .android .tools .title {
+    min-height: 54px;
+    margin: 0 -6px 0 1px;
+  }
+  .android .tools .brand {
+    color: var(--ink);
+    font-size: 1.68rem;
+    font-weight: 800;
+    letter-spacing: -0.06em;
+  }
+  .android .tools .brand img {
+    width: 35px;
+  }
+  .android .tools .search {
+    margin-block: 9px 10px;
+    padding-inline: 16px 3px;
+  }
+  .android .tools .search input {
+    padding-block: 11px;
+  }
+  .android .tools .filters button {
+    padding: 8px clamp(8px, 2.85vw, 16px);
+    font-size: 0.85rem;
+  }
+  .android .tools .filters button[aria-pressed="true"] {
+    background: var(--fab);
+    color: var(--fab-ink);
+  }
+  .android .tools .filters {
+    margin-inline: -15px;
+    padding-inline: 15px;
+    gap: 5px;
+  }
+  .android
+    .chat-list
+    .entry:hover:not(:active, [aria-current="true"], [aria-pressed="true"]) {
+    background: transparent;
+  }
+  .android .chat-list .entry {
+    padding-block: 12px;
+    gap: 14px;
+  }
+  .android .entry .avatar {
+    width: 52px;
+    height: 52px;
+  }
+  .android .entry .cell {
+    gap: 3px;
+  }
+  .android .entry strong {
+    font-size: 1.055rem;
+    font-weight: 680;
+  }
+  .android .entry .cell span {
+    font-size: 0.92rem;
+  }
+  .android .list-bottom .new-chat {
+    border-radius: 20px;
+    box-shadow: 0 6px 16px #001f1736;
+  }
+  .android .mobile-tabs {
+    padding-top: 9px;
+    background: var(--canvas);
+    box-shadow: 0 -4px 14px #00000004;
+  }
+  .android .mobile-tabs button {
+    font-size: 0.79rem;
+  }
+  .android .mobile-tabs [aria-current] span {
+    width: 65px;
+  }
+  .android .settings-menu .setting-item {
+    min-height: 58px;
+    border-bottom: 0;
+  }
+  .android .settings-menu .setting-item svg:first-child {
+    width: 35px;
+    height: 35px;
+    padding: 7px;
+    background: var(--selected);
+    border-radius: 12px;
+  }
+  .android .settings-menu .setting-item:nth-of-type(3n) svg:first-child {
+    background: #dce9ff;
+    color: #19518a;
+  }
+  .android .settings-menu .setting-item:nth-of-type(3n + 1) svg:first-child {
+    background: #eee2ff;
+    color: #6b48a0;
+  }
+  .android .settings-menu .setting-item.danger svg:first-child {
+    color: #a52c28;
+    background: #ffe5e0;
+  }
+  .android .settings-menu h2 {
+    font-size: 0.76rem;
+  }
+  .android .profile-link {
+    padding: 17px;
+    border-radius: 22px;
+  }
+  .android .chat-head {
+    min-height: 64px;
+    padding: 7px 5px;
+  }
+  .android .chat-head .icon {
+    width: 42px;
+  }
+  .android .chat-head .person .avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 0.94rem;
+  }
+  .android .chat-head .person {
+    gap: 10px;
+  }
+  .android .chat-head .search-toggle[aria-expanded="false"] {
+    display: none;
+  }
+  .android
+    .chat-head:has(.search-toggle[aria-expanded="true"])
+    > .icon:not(.search-toggle):not(:first-child) {
+    display: none;
+  }
+  .android .messages .day {
+    border: 0;
+    background: var(--surface);
+    box-shadow: 0 1px 4px #0001;
+    font-size: 0.77rem;
+    padding: 5px 13px;
+    border-radius: 16px;
+  }
+  .android .messages .bubble {
+    padding: 8px 11px;
+    line-height: 1.4;
+    max-width: 86%;
+    border-radius: 5px 17px 17px;
+  }
+  .android .messages .mine {
+    border-radius: 17px 5px 17px 17px;
+  }
+  .android .messages .message-more {
+    width: 45px;
+    height: 36px;
+    opacity: 0;
+  }
+  .android .messages .message-more:focus-visible {
+    opacity: 1;
+    background: var(--soft);
+  }
+  .android .messages .bubble time {
+    margin: 6px 0 0 9px;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .android .messages .bubble:has(.reaction-counts) .message-more {
+    bottom: 30px;
+  }
+  .android .messages .bubble:has(.media-link) .message-more {
+    height: 24px;
+  }
+  .android .composer .compose-row {
+    padding-inline: 4px;
+    border: 0;
+    align-items: center;
+  }
+  .android .composer .compose-row .icon:not(.voice-shortcut) {
+    width: clamp(36px, 10.6vw, 44px);
+  }
+  .android .composer .compose-row textarea {
+    padding: 6px;
+  }
+  .android .composer .send,
+  .android .composer .voice-shortcut {
+    bottom: 0;
+  }
+  .android .messenger .panel-dialog .panel {
+    padding-top: 10px;
+  }
+  .android .messenger .panel-dialog .panel::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 4px;
+    margin: 0 auto 14px;
+    background: var(--muted);
+    opacity: 0.42;
+    border-radius: 6px;
+    flex: none;
+  }
+  .android .panel-dialog .panel-body {
+    min-height: 0;
+  }
+  .android .welcome {
+    background:
+      radial-gradient(ellipse at 50% 30%, #cef9e6, transparent 55%), #f9fcfa;
+  }
+  .android .mast {
+    padding: 16px 0;
+  }
+  .android .mast .brand {
+    font-size: 1.35rem;
+    gap: 9px;
+  }
+  .android .mast .brand img {
+    width: 39px;
+  }
+  .android .mast nav > * {
+    background: #ffffffa6;
+    border: 1px solid #dae7e0;
+    padding: 9px;
+  }
+  .android .hero:not(:has(.signin)) {
+    gap: clamp(16px, 5dvh, 48px);
+    width: 92%;
+  }
+  .android .world {
+    width: min(85vw, 36dvh, 365px);
+  }
+  .android .intro:not(.signin) h1 {
+    font-size: clamp(1.95rem, 8vw, 2.6rem);
+    text-wrap: balance;
+  }
+  .android .intro h1 em {
+    color: #007552;
+  }
+  .android .start {
+    border-radius: 18px;
+    background: #007956;
+    min-height: 56px;
+  }
+  .android .signin-body button:is(.google-button, .signin-submit) {
+    border-radius: 16px;
+  }
+  .android .signin-submit {
+    background: #007956;
+  }
+  .android .intro .consent {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 360px) {
+  .android .chat-head .icon {
+    width: 36px;
+  }
+  .android .chat-head .person {
+    gap: 7px;
+  }
+  .android .tools .filters button {
+    font-size: 0.8rem;
+    padding-inline: 7px;
+  }
+  .android .entry .avatar {
+    width: 45px;
+    height: 45px;
+  }
+  .android .chat-list .entry {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 349px) {
+  .android .composer .camera-key {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (max-height: 500px) {
+  .android .tools .title,
+  .android .chat-head {
+    min-height: 44px;
+    padding-block: 2px;
+  }
+  .android .tools .search {
+    margin-block: 4px;
+  }
+  .android .tools .search input {
+    padding-block: 6px;
+  }
+  .android .tools .filters button {
+    padding-block: 6px;
+  }
+  .android .mobile-tabs {
+    padding-block: 3px;
+  }
+  .android .messages .bubble {
+    margin-block: 2px;
+  }
+}
+@media (min-width: 761px) {
+  .android .tools .filters {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .android .tools .filters button {
+    height: 38px;
+    flex: 1;
+    padding: 6px;
+    font-size: 0.83rem;
+    min-width: 36px;
+  }
+  .android .composer .compose-row {
+    gap: 0;
+  }
+  .android .composer .voice-shortcut,
+  .android .composer .send {
+    order: 4;
+    display: grid;
+    background: var(--fab);
+    color: var(--fab-ink);
+  }
+  .android .composer .voice-shortcut + .send {
+    display: none;
+  }
+  .android .composer .compose-row textarea {
+    min-width: 0;
+    flex: 1;
+  }
+}
+@media (min-width: 761px) and (max-height: 540px) {
+  .android .messenger {
+    grid-template-columns: minmax(298px, 37%) minmax(0, 1fr);
+  }
+  .android .messenger > aside {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+  .android .messenger .rail-head {
+    padding: 8px 4px;
+  }
+  .android .tools {
+    padding: 4px 10px;
+  }
+  .android .tools .search {
+    margin: 5px 0;
+  }
+  .android .chat-head {
+    min-height: 50px;
+    padding: 4px;
+    gap: 0;
+  }
+  .android .chat-head .person {
+    min-width: 0;
+    flex: 1;
+  }
+  .android .chat-head .person .avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .android .messages {
+    padding: 4px 10px;
+  }
+  .android .composer .compose-row textarea {
+    max-height: 25dvh;
+  }
+  .android .chat-list {
+    padding-block: 0;
+  }
+  .android .entry {
+    padding: 9px 2px;
+    gap: 8px;
+  }
+  .android .entry .avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 0.85rem;
+  }
+  .android .list-bottom {
+    padding: 2px 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .android .messenger .panel-dialog[open] {
+    animation: sheet-arrive 0.17s ease-out;
+  }
+  .android .mobile-tabs [aria-current] span {
+    animation: tab-arrive 0.18s ease-out;
+  }
+  @keyframes sheet-arrive {
+    from {
+      transform: translateY(18px);
+      opacity: 0.4;
+    }
+  }
+  @keyframes tab-arrive {
+    from {
+      transform: scale(0.86);
+    }
+  }
+}

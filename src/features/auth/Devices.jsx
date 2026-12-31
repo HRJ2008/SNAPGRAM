@@ -68,6 +68,10 @@ export default function Devices() {
     }
     await disablePush(user.id).catch(() => {});
     await clearOutbox(user.id);
+    try {
+      localStorage.removeItem("snapgram:shortcuts:" + user.id);
+      localStorage.removeItem("snapgram:inbox:" + user.id);
+    } catch {}
     forgetLock(user.id);
     await deviceDB()
       .then(async (store) => {

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp, IconButton } from "../../ui";
+import { isAndroid } from "../../lib/platform";
 import {
   mediaTypes,
   validMedia,
@@ -145,7 +146,7 @@ export function ChatTools({
   const files = ["photo", "video", "document", "gif"];
   const send = (extra, file) => run(() => share(extra, file));
   const choices = [
-    ["default", t("Dots", "बिंदु")],
+    ["default", isAndroid ? t("Sketches", "स्केच") : t("Dots", "बिंदु")],
     ["lagoon", t("Lagoon", "समुद्र")],
     ["dusk", t("Dusk", "सांझ")],
     ["honey", t("Honey", "शहद")],

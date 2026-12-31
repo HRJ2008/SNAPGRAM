@@ -8,7 +8,9 @@ export async function inbox(before, chatId, after) {
     .select(fields)
     .order("activity", { ascending: false });
   if (before) req = req.lt("activity", before);
-  if (chatId) req = req.eq("chat_id", chatId);
+  if (Array.isArray(chatId))
+    req = req.in("chat_id", chatId).eq("hidden", false);
+  else if (chatId) req = req.eq("chat_id", chatId);
   else req = req.eq("hidden", false);
   if (after != null) req = req.gte("activity", after);
   return (await query(req.limit(pageSize))).map((row) =>
@@ -16,6 +18,10 @@ export async function inbox(before, chatId, after) {
       ? { ...row, peer: { display_name: row.group_name, icon: "👥" } }
       : row,
   );
+}
+// Pinned and favourite rows may come from beyond the current inbox page.
+export function inboxCursor(rows) {
+  return rows.findLast((row) => !row.supplemental)?.activity;
 }
 export function mergeChats(old, changes) {
   const index = new Map(old.map((c) => [c.chat_id, c]));

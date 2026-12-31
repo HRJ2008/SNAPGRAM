@@ -1368,3 +1368,211 @@ test("rate-limited OTP stays on the email step", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Too many attempts");
   await expect(page.locator(".otp-boxes")).toHaveCount(0);
 });
+
+test.describe("Android chat", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 780 },
+  });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.androidBridge = {};
+      window.Capacitor = { PluginHeaders: [] };
+    });
+    await openOtpForm(page);
+    const messages = ["See you soon!", "Meet at the gate?"].map((body, i) => ({
+      id: 3 - i,
+      sender_id: i ? "friend" : "test-user",
+      chat_id: "chat0",
+      body,
+      created_at: new Date(Date.now() - i * 60000).toISOString(),
+    }));
+    messages.push({
+      id: 1,
+      sender_id: "friend",
+      chat_id: "chat0",
+      body: "Voice note",
+      created_at: new Date(Date.now() - 120000).toISOString(),
+      attachment: { kind: "voice", mime: "audio/webm", size: 4 },
+    });
+    await page.route("**/rest/v1/chat_members**", (route) =>
+      route.fulfill({
+        json: ["Arun", "Maya"].map((display_name, i) => ({
+          chat_id: "chat" + i,
+          activity: 10 - i,
+          peer: { display_name, snapgram_id: display_name + "_001" },
+          last: { ...messages[0], chat_id: "chat" + i },
+        })),
+      }),
+    );
+    await page.route("**/rest/v1/messages**", (route) =>
+      route.fulfill({ json: messages }),
+    );
+    await page.route("**/rest/v1/rpc/**", (route) =>
+      route.fulfill({ json: {} }),
+    );
+    await page.locator(".otp-boxes input").first().fill("012345");
+    await button(page, "Verify OTP").click();
+    await expect(page.locator(".entry")).toHaveCount(2);
+  });
+
+  test("pin and favourite survive reload and fit the narrow inbox", async ({
+    page,
+  }) => {
+    const chats = page.locator(".entry");
+    const session = await page.context().newCDPSession(page);
+    const box = await chats.last().boundingBox();
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: box.x + 80, y: box.y + 30 }],
+    });
+    await expect(button(page, "Pin chat")).toBeVisible();
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await button(page, "Pin chat").click();
+    await expect(chats.first()).toContainText("Maya");
+    await chats.first().click({ button: "right" });
+    await button(page, "Add to favourites").click();
+    await page.reload();
+    await expect(chats.first()).toContainText("Maya");
+    for (const width of [320, 360, 375, 412]) {
+      await page.setViewportSize({ width, height: 610 });
+      await expect(button(page, "Archived")).toBeInViewport({ ratio: 1 });
+    }
+    await button(page, "Favourites").click();
+    await expect(chats).toHaveCount(1);
+    await chats.first().click({ button: "right" });
+    await button(page, "Remove from favourites").click();
+    await expect(chats).toHaveCount(0);
+    await button(page, "All").click();
+    await chats.first().click({ button: "right" });
+    await button(page, "Unpin chat").click();
+    await expect(chats.first()).toContainText("Arun");
+  });
+
+  test("quick replies are editable, saved locally and inserted as drafts", async ({
+    page,
+  }) => {
+    const sends = [];
+    page.on("request", (req) => {
+      if (req.url().endsWith("/send_message")) sends.push(req);
+    });
+    const open = async () => page.locator(".entry").first().click();
+    await open();
+    await button(page, "Quick replies").click();
+    await button(page, "New quick reply").click();
+    await page.getByLabel("Shortcut", { exact: true }).fill("/hours");
+    await page.getByLabel("Reply text").fill("Open at 9");
+    await button(page, "Save reply").click();
+    await button(page, "Edit /hours").click();
+    await page.getByLabel("Reply text").fill("Open at 10");
+    await button(page, "Save reply").click();
+    await expect(page.locator(".shortcut").first()).toContainText("Open at 10");
+    await page.reload();
+    await open();
+    const input = page.locator(".composer textarea");
+    await input.fill("/hour");
+    await button(page, "Quick replies /hour").click();
+    await expect(page.locator(".shortcut")).toHaveCount(1);
+    await page.locator(".shortcut").click();
+    await expect(input).toHaveValue("Open at 10");
+    await input.press("End");
+    await input.press("Enter");
+    await expect(input).toHaveValue("Open at 10\n");
+    await button(page, "Back to chats").click();
+    await expect(page.locator(".entry").first()).toContainText(
+      "Draft · Open at 10",
+    );
+    await open();
+    await input.fill("");
+    await button(page, "Quick replies").click();
+    await button(page, "Delete /hours").click();
+    await button(page, "Delete reply").click();
+    await expect(button(page, "Edit /hours")).toHaveCount(0);
+    expect(sends).toHaveLength(0);
+  });
+
+  test("voice note speeds control the audio element", async ({ page }) => {
+    await page.route("**/functions/v1/snapgram-media", (route) =>
+      route.fulfill({
+        contentType: "application/octet-stream",
+        body: Buffer.alloc(4),
+      }),
+    );
+    await page.locator(".entry").first().click();
+    await button(page, "Voice note").click();
+    for (const rate of [1.5, 2, 1]) {
+      await button(page, rate + "×").click();
+      await expect(page.locator("audio")).toHaveJSProperty(
+        "playbackRate",
+        rate,
+      );
+    }
+  });
+
+  test("jump to latest and rotate without losing a draft", async ({ page }) => {
+    await page.route("**/rest/v1/messages**", (route) =>
+      route.fulfill({
+        json: Array.from({ length: 25 }, (_, i) => ({
+          id: 25 - i,
+          chat_id: "chat1",
+          body: "Message " + (25 - i),
+          sender_id: "friend",
+          created_at: new Date(Date.now() - i * 1000).toISOString(),
+        })),
+      }),
+    );
+    await page.locator(".entry").last().click();
+    const latest = page.getByText("Message 25", { exact: true });
+    await expect(latest).toBeInViewport();
+    await page.locator(".messages").evaluate((el) => (el.scrollTop = 0));
+    await button(page, "Jump to latest").click();
+    await expect(latest).toBeInViewport();
+    const input = page.locator(".composer textarea");
+    await input.fill("Draft while rotating");
+    for (const [width, height] of [
+      [825, 375],
+      [768, 1024],
+      [320, 350],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(input).toHaveValue("Draft while rotating");
+      await expect(button(page, "Send")).toBeInViewport({ ratio: 1 });
+      await expect(latest).toBeInViewport();
+    }
+  });
+
+  test("touch swipe quotes a message and info shows unconfirmed receipts", async ({
+    page,
+  }) => {
+    await page.locator(".entry").first().click();
+    await expect(button(page, "Camera")).toBeVisible();
+    const bubble = page
+      .locator(".bubble")
+      .filter({ hasText: "Meet at the gate?" });
+    await expect(bubble).toBeVisible();
+    const box = await bubble.boundingBox();
+    const session = await page.context().newCDPSession(page);
+    async function swipe(distance) {
+      const point = { x: box.x + 18, y: box.y + 14 };
+      for (const [type, touchPoints] of [
+        ["touchStart", [point]],
+        ["touchMove", [{ ...point, x: point.x + distance }]],
+        ["touchEnd", []],
+      ]) {
+        await session.send("Input.dispatchTouchEvent", { type, touchPoints });
+      }
+    }
+    await swipe(32);
+    await expect(page.locator(".replying")).toHaveCount(0);
+    await swipe(74);
+    await expect(page.locator(".replying")).toContainText("Meet at the gate?");
+    await button(page, "Cancel").click();
+    await page.locator(".bubble.mine").click({ button: "right" });
+    await button(page, "Message info").click();
+    await expect(page.locator(".receipts")).toContainText("Unconfirmed");
+  });
+});
