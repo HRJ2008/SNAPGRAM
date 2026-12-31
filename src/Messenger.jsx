@@ -116,9 +116,11 @@ export default function Messenger({ stack, initialProfile, initial }) {
     const pending = new Map();
     async function load(after) {
       try {
+        const snapshot = new Map(byId.current);
         let rows = await inbox(null, null, after);
         if (!active) return;
-        const boundary = after ?? byId.current.values().next().value?.activity;
+        const boundary =
+          after ?? Array.from(snapshot.values()).at(-1)?.activity;
         const pages = [...rows];
         while (
           boundary > 0 &&
@@ -135,6 +137,18 @@ export default function Messenger({ stack, initialProfile, initial }) {
             row.content_version
           )
             cache.remove(row.chat_id);
+        if (after == null && boundary > 0) {
+          // Reconcile deleted, hidden and left chats even when the corresponding event was missed.
+          const present = new Set(pages.map((c) => c.chat_id));
+          for (const row of snapshot.values()) {
+            if (
+              row.activity >= boundary &&
+              !present.has(row.chat_id) &&
+              row === byId.current.get(row.chat_id)
+            )
+              pages.push({ ...row, hidden: true });
+          }
+        }
         merge(pages);
         setLoaded(true);
         if (!byId.current.size) setMore(pages.length >= pageSize);
@@ -143,6 +157,11 @@ export default function Messenger({ stack, initialProfile, initial }) {
         if (active) setError(true);
       }
     }
+    const reconnect = () => {
+      cache.invalidate();
+      load();
+    };
+    window.addEventListener("online", reconnect);
     let first = true;
     if (!initial || revision) load();
     const channel = db
@@ -218,8 +237,8 @@ export default function Messenger({ stack, initialProfile, initial }) {
         if (!active) return;
         if (status === "SUBSCRIBED") {
           ready = true;
-          if (!first) load();
-          else if (initial && !revision) load(initial[0]?.activity ?? 0);
+          if (!first) reconnect();
+          else if (initial && !revision) load();
           first = false;
         } else {
           ready = false;
@@ -228,6 +247,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
       });
     return () => {
       active = false;
+      window.removeEventListener("online", reconnect);
       pending.forEach(clearTimeout);
       db.removeChannel(channel);
     };
@@ -329,7 +349,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
         setData((old) => ({ ...old, chats: updateRows(old.chats) }));
       } else local({ ...data, chats: updateRows(chats) });
       if (remove) {
-        outbox.forget(targets);
+        await outbox.forget(targets);
         for (const id of ids) {
           cache.remove(id);
           drafts.current.delete(id);
@@ -404,7 +424,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
           {feedback}
         </button>
       )}
-      {storageWarning && (
+      {(storageWarning || outbox.unavailable) && (
         <button
           className="toast"
           role="alert"

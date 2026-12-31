@@ -1,3 +1,20 @@
+.device-key {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-radius: 15px;
+  background: var(--soft);
+  min-width: 0;
+}
+.device-key code {
+  font-size: 0.82rem;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.device-panel small {
+  color: var(--muted);
+}
 .chat-sheet :is(img, video, audio) {
   display: block;
   max-width: 100%;

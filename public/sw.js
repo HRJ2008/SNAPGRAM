@@ -1,21 +1,30 @@
-const cacheName = "snapgram-shell-v3";
+const cacheName = "snapgram-shell-v4";
 self.addEventListener("push", (event) => {
   const call = event.data?.json()?.kind === "call";
-  event.waitUntil(self.registration.showNotification("Snapgram", {
-    body: call ? "Incoming call" : "New message",
-    icon: "/icons/icon-192.webp",
-    tag: call ? "snapgram-call" : "snapgram-message",
-    data: { call },
-  }));
+  event.waitUntil(
+    self.registration.showNotification("Snapgram", {
+      body: call ? "Incoming call" : "New message",
+      icon: "/icons/icon-192.webp",
+      tag: call ? "snapgram-call" : "snapgram-message",
+      data: { call },
+    }),
+  );
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil((async () => {
-    const tabs = await self.clients.matchAll({type:"window", includeUncontrolled:true});
-    const tab = tabs.find(client => new URL(client.url).pathname === "/");
-    if (tab) return tab.focus();
-    return self.clients.openWindow(event.notification.data?.call ? "/?ring=1" : "/");
-  })());
+  event.waitUntil(
+    (async () => {
+      const tabs = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const tab = tabs.find((client) => new URL(client.url).pathname === "/");
+      if (tab) return tab.focus();
+      return self.clients.openWindow(
+        event.notification.data?.call ? "/?ring=1" : "/",
+      );
+    })(),
+  );
 });
 const coreFiles = [
   "/",
@@ -63,6 +72,8 @@ self.addEventListener("fetch", (event) => {
     return;
 
   if (request.mode === "navigate") {
+    if (url.search || !["/", "/download", "/downloads"].includes(url.pathname))
+      return;
     event.respondWith(
       fetch(request)
         .then(async (response) => {
@@ -77,7 +88,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (!["script", "style", "image", "font"].includes(request.destination))
+  if (
+    url.search ||
+    !["script", "style", "image", "font"].includes(request.destination)
+  )
     return;
   event.respondWith(
     caches.match(request).then(

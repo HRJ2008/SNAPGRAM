@@ -27,6 +27,7 @@ export default function MessageActions({
   loadMore,
   paging,
   blocked,
+  encrypted,
 }) {
   const { t, user } = useApp();
   const dialog = useRef(null);
@@ -60,13 +61,16 @@ export default function MessageActions({
         ? t("Forward to", "आगे भेजें")
         : t("Message actions", "मैसेज के विकल्प");
   const actions = [
-    !blocked && [Reply, t("Reply", "जवाब दें"), () => compose("reply")],
-    [
+    !blocked &&
+      !encrypted && [Reply, t("Reply", "जवाब दें"), () => compose("reply")],
+    !message.envelope && [
       Copy,
       t("Copy", "कॉपी करें"),
       () => run(() => navigator.clipboard.writeText(message.body)),
     ],
     !message.attachment &&
+      !message.envelope &&
+      !encrypted &&
       !message.expires_at && [
         Forward,
         t("Forward", "आगे भेजें"),
@@ -86,6 +90,8 @@ export default function MessageActions({
       ],
     mine &&
       !blocked &&
+      !message.envelope &&
+      !encrypted &&
       !message.attachment && [Pencil, t("Edit", "बदलें"), () => compose("edit")],
     mine && [
       Trash2,

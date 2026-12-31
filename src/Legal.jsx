@@ -33,8 +33,8 @@ export function PrivacyPolicy() {
       </Section>
       <Section title={t("Messages and Security", "मैसेज और सुरक्षा")}>
         {t(
-          "Messages are not end-to-end encrypted. The service operator can access stored content.",
-          "मैसेज एंड-टू-एंड एन्क्रिप्टेड नहीं हैं। सेवा संचालक सेव की गई सामग्री देख सकते हैं।",
+          "You can enable end-to-end encryption for new text you send in a chat from this browser. Verify device keys first. The operator can access standard messages, files, scheduled content and metadata.",
+          "डिवाइस कुंजी जाँचकर नए टेक्स्ट का एन्क्रिप्शन चालू करें। सामान्य मैसेज, फ़ाइलें, शेड्यूल मैसेज और मेटाडेटा सेवा संचालक देख सकते हैं।",
         )}
       </Section>
       <Section title={t("Shared files and location", "फ़ाइलें और स्थान")}>

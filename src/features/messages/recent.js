@@ -39,7 +39,7 @@ export function recentPages(fetchPage = history) {
       put(id, cached);
       return Promise.resolve(cached);
     }
-    if (pending.has(id)) return pending.get(id);
+    if (!force && pending.has(id)) return pending.get(id);
     const request = fetchPage(id)
       .then((rows) => {
         if (
@@ -87,6 +87,12 @@ export function recentPages(fetchPage = history) {
       visits.delete(id);
       pages.delete(id);
       pending.delete(id);
+      cancel();
+    },
+    invalidate() {
+      pages.clear();
+      pending.clear();
+      groups.clear();
       cancel();
     },
     clear() {

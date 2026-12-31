@@ -16,9 +16,9 @@ import { initializeNativeAuth } from "./features/auth/nativeAuth";
 import { isAndroid } from "./lib/platform";
 import { LockGate, forgetLock } from "./features/auth/AppLock";
 import ProfileSetup from "./features/contacts/ProfileSetup";
-import {clearOutbox} from "./features/messages/useOutbox";
-import {availability} from "./features/messages/useSignals";
-import {disablePush} from "./features/Notifications";
+import { clearOutbox } from "./features/messages/useOutbox";
+import { availability } from "./features/messages/useSignals";
+import { disablePush } from "./features/Notifications";
 import Panels from "./Panels";
 const loadMessenger = () => import("./Messenger");
 const Messenger = lazy(loadMessenger);
@@ -90,16 +90,18 @@ export default function App() {
     }
     setAuth(true);
   };
-  async function leave() {
+  async function leave(scope) {
     if (db) {
-      await Promise.allSettled([availability(false),disablePush(user.id)]);
-      const { error } = await db.auth.signOut({ scope: "local" });
+      await Promise.allSettled([availability(false), disablePush(user.id)]);
+      const { error } = await db.auth.signOut({
+        scope: scope === "global" ? "global" : "local",
+      });
       if (error) {
         setError(error.message);
         return;
       }
     }
-    clearOutbox(user?.id);
+    await clearOutbox(user?.id);
     forgetLock(user?.id);
     setAuth(false);
     setUser(null);

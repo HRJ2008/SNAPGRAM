@@ -4,6 +4,17 @@ import "@fontsource-variable/noto-sans-devanagari";
 import "./styles.css";
 import { isAndroid } from "./lib/platform";
 
+if (import.meta.env.PROD && location.protocol === "https:" && !isAndroid) {
+  const last = {};
+  function report(kind) {
+    if (Date.now() - (last[kind] ?? 0) < 60000) return;
+    last[kind] = Date.now();
+    navigator.sendBeacon?.("/api/telemetry/" + kind);
+  }
+  window.addEventListener("error", () => report("script"));
+  window.addEventListener("unhandledrejection", () => report("promise"));
+  window.addEventListener("vite:preloadError", () => report("chunk"));
+}
 const isDownloadPage =
   !isAndroid && /^\/downloads?\/*$/.test(window.location.pathname);
 const root = createRoot(document.getElementById("root"));

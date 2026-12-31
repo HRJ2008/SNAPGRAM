@@ -511,6 +511,107 @@ async function openOtpForm(
   return requests;
 }
 
+test("IndexedDB restores a retried message with the same nonce after a reload", async ({
+  page,
+}) => {
+  await openOtpForm(page);
+  const peer = { display_name: "Asha", snapgram_id: "Asha_001" };
+  const attempts = [];
+  await page.route("**/rest/v1/chat_members**", (r) =>
+    r.fulfill({ json: [{ chat_id: "first", activity: 1, peer, last: null }] }),
+  );
+  await page.route("**/rest/v1/rpc/**", (r) => {
+    const req = r.request();
+    if (!req.url().endsWith("/send_message")) return r.fulfill({ json: {} });
+    const body = req.postDataJSON();
+    attempts.push(body.nonce);
+    if (attempts.length === 1)
+      return r.fulfill({
+        status: 429,
+        json: { code: "PT429", message: "Wait" },
+      });
+    return r.fulfill({
+      json: {
+        chat_id: "first",
+        client_id: body.nonce,
+        id: 3,
+        body: body.content,
+        sender_id: "test-user",
+        created_at: new Date().toISOString(),
+      },
+    });
+  });
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await page.locator(".entry").first().click();
+  await page.locator(".composer textarea").fill("retry after reload");
+  await button(page, "Send").click();
+  await expect(button(page, "Discard pending message")).toBeVisible();
+  await page.reload();
+  await page.locator(".entry").first().click();
+  await expect.poll(() => attempts.length, { timeout: 12000 }).toBe(2);
+  expect(attempts[0]).toBe(attempts[1]);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { records } =
+          await import("/src/features/messages/deviceStore.js");
+        return (await records("test-user")).length;
+      }),
+    )
+    .toBe(0);
+});
+
+test("responsive virtual history keeps pagination and refreshed revisions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await openOtpForm(page);
+  const rows = Array.from({ length: 119 }, (_, i) => ({
+    id: i + 1,
+    revision: 0,
+    chat_id: "first",
+    sender_id: "peer",
+    body: "Text " + (i + 1),
+    created_at: new Date().toISOString(),
+  }));
+  const peer = { display_name: "Asha", snapgram_id: "Asha_001" };
+  await page.route("**/rest/v1/chat_members**", (r) =>
+    r.fulfill({
+      json: [{ chat_id: "first", activity: 121, peer, last: rows.at(-1) }],
+    }),
+  );
+  await page.route("**/rest/v1/messages**", (r) => {
+    const url = new URL(r.request().url());
+    const before = Number(url.searchParams.get("id")?.split(".")[1] || 121);
+    return r.fulfill({
+      json: rows
+        .filter((m) => m.id < before)
+        .slice(-60)
+        .reverse(),
+    });
+  });
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await page.locator(".entry").first().click();
+  await button(page, "Load earlier messages").click();
+  await expect(button(page, "Load earlier messages")).toHaveCount(0);
+  await page.locator(".messages").evaluate((el) => (el.scrollTop = 0));
+  await expect(page.locator(".bubble").first()).toContainText("Text 1");
+  expect(await page.locator(".bubble").count()).toBeLessThan(80);
+  rows[0].body = "Older revision restored";
+  rows[0].revision = 1;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator(".bubble").first()).toContainText(
+    "Older revision restored",
+  );
+  await page
+    .locator(".messages")
+    .evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(page.locator(".bubble").last()).toContainText("Text 119");
+  await checkLayout(page);
+});
+
 test("message actions and offline delivery recover once after reconnect", async ({
   page,
   context,

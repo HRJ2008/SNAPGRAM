@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, Fragment } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Clock, Check, CheckCheck, Ellipsis, RotateCw, X } from "lucide-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { EncryptedText } from "./Encryption";
 import { SharedMedia } from "./Media";
 import { useApp } from "../../ui";
 export default function MessageList({
@@ -24,13 +26,25 @@ export default function MessageList({
         m.body.toLowerCase().includes(search.trim().toLowerCase()),
       )
     : list;
+  const virtual = rows.length > 90;
+  const windowed = useVirtualizer({
+    enabled: virtual,
+    count: rows.length,
+    getScrollElement: () => view.current,
+    getItemKey: (i) => rows[i].id,
+    estimateSize: () => 96,
+    overscan: 10,
+  });
+  const slice = virtual ? windowed.getVirtualItems() : null;
   useLayoutEffect(() => {
     const el = view.current;
     if (previous.current) {
       el.scrollTop = el.scrollHeight - previous.current;
       previous.current = 0;
-    } else if (bottom.current || rows.at(-1)?.sender_id === user.id || search)
-      el.scrollTop = el.scrollHeight;
+    } else if (bottom.current || rows.at(-1)?.sender_id === user.id || search) {
+      if (virtual) windowed.scrollToIndex(rows.length - 1, { align: "end" });
+      else el.scrollTop = el.scrollHeight;
+    }
   }, [rows.at(-1)?.id, search, rows[0]?.id]);
   return (
     <div
@@ -75,8 +89,19 @@ export default function MessageList({
         role="log"
         aria-label={t("Messages", "मैसेज")}
         aria-relevant="additions"
+        style={
+          virtual
+            ? {
+                paddingTop: slice[0]?.start ?? 0,
+                paddingBottom:
+                  windowed.getTotalSize() - (slice.at(-1)?.end ?? 0),
+              }
+            : undefined
+        }
       >
-        {rows.map((m, i) => {
+        {(slice || rows).map((entry, index) => {
+          const i = virtual ? entry.index : index,
+            m = rows[i];
           const d = new Date(m.created_at);
           const day = d.toDateString();
           const mine = m.sender_id === user.id;
@@ -108,7 +133,12 @@ export default function MessageList({
                   : t("Sent", "भेजा गया");
           const reactions = [...new Set(Object.values(m.reactions || {}))];
           return (
-            <Fragment key={m.id}>
+            <div
+              key={m.id}
+              data-index={i}
+              style={{ display: "flow-root" }}
+              ref={virtual ? windowed.measureElement : undefined}
+            >
               {(!i ||
                 new Date(rows[i - 1].created_at).toDateString() !== day) && (
                 <div className="day">
@@ -151,7 +181,9 @@ export default function MessageList({
                 )}
                 {mine && <span className="sr">{t("You", "आप")}</span>}
                 <span dir="auto" className={single ? "single" : ""}>
-                  {m.attachment && !m.deleted_at && !checked ? (
+                  {m.envelope && !m.pending ? (
+                    <EncryptedText message={m} />
+                  ) : m.attachment && !m.deleted_at && !checked ? (
                     <SharedMedia message={m} mine={mine} />
                   ) : m.deleted_at ? (
                     <i>{t("Message deleted", "मैसेज हटा दिया गया")}</i>
@@ -194,7 +226,7 @@ export default function MessageList({
                         {t("Retry", "फिर कोशिश करें")}
                       </button>
                     )}
-                    {(m.failed || !navigator.onLine) && (
+                    {(m.failed || !!m.attempts || !navigator.onLine) && (
                       <button
                         aria-label={t(
                           "Discard pending message",
@@ -227,7 +259,7 @@ export default function MessageList({
                   </span>
                 )}
               </Bubble>
-            </Fragment>
+            </div>
           );
         })}
       </div>

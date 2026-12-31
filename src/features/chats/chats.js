@@ -10,7 +10,7 @@ export async function inbox(before, chatId, after) {
   if (before) req = req.lt("activity", before);
   if (chatId) req = req.eq("chat_id", chatId);
   else req = req.eq("hidden", false);
-  if (after != null) req = req.gt("activity", after);
+  if (after != null) req = req.gte("activity", after);
   return (await query(req.limit(pageSize))).map((row) =>
     row.group_name
       ? { ...row, peer: { display_name: row.group_name, icon: "👥" } }

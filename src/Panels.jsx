@@ -18,11 +18,13 @@ import {
   Trash2,
   Sun,
   Moon,
-  SunMoon, Bell,
+  SunMoon,
+  Bell,
 } from "lucide-react";
 import { useApp, IconButton } from "./ui";
 import { db } from "./lib/supabase";
 import { PrivacyPolicy, TermsOfService } from "./Legal";
+import Devices from "./features/auth/Devices";
 import Notifications from "./features/Notifications";
 import { LockForm } from "./features/auth/AppLock";
 import Support from "./Support";
@@ -51,6 +53,7 @@ export default function Panels({ stack, children, reset }) {
   }, [page]);
   if (!page) return null;
   const titles = {
+    devices: t("Devices and account", "डिवाइस और अकाउंट"),
     language: t("App language", "ऐप की भाषा"),
     access: t("Accessibility", "ऐक्सेसिबिलिटी"),
     animations: t("Animations", "एनिमेशन"),
@@ -58,7 +61,7 @@ export default function Panels({ stack, children, reset }) {
     terms: t("Terms of Service", "सेवा की शर्तें"),
     privacy: t("Privacy Policy", "प्राइवेसी पॉलिसी"),
     settings: t("Settings", "सेटिंग्स"),
-    alerts:t("Privacy and alerts","प्राइवेसी और अलर्ट"),
+    alerts: t("Privacy and alerts", "प्राइवेसी और अलर्ट"),
     appearance: t("Appearance", "दिखावट"),
     profile: t("Profile", "प्रोफ़ाइल"),
     create: t("New chat", "नई चैट"),
@@ -186,13 +189,14 @@ export default function Panels({ stack, children, reset }) {
               {toggle("gif", "GIF", Film)}
               <p className="small">
                 {t(
-                  "Sticker and GIF preferences are saved for later. These formats are not available yet.",
-                  "स्टिकर और GIF के विकल्प सेव होंगे। ये अभी उपलब्ध नहीं हैं।",
+                  "Choose whether stickers and GIFs appear in the attachment menu.",
+                  "अटैचमेंट मेन्यू में स्टिकर और GIF दिखाएँ।",
                 )}
               </p>
             </>
           )}
-          {page==="alerts"&&<Notifications/>}
+          {page === "devices" && db && <Devices />}
+          {page === "alerts" && <Notifications />}
           {page === "lock" && <LockForm />}
           {page === "support" && <Support />}
           {page === "privacy" && <PrivacyPolicy />}
@@ -201,7 +205,8 @@ export default function Panels({ stack, children, reset }) {
             <>
               {row("profile", UserRound)}
               {row("appearance", SunMoon)}
-              {db && row("alerts",Bell)}
+              {db && row("alerts", Bell)}
+              {db && row("devices", ShieldCheck)}
               {row("language", Globe)}
               {row("access", Accessibility)}
               {row("support", Headphones)}

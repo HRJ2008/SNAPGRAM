@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
+  LockKeyhole,
   Archive,
   ArchiveRestore,
   Clock,
@@ -35,6 +36,9 @@ import { ChatTools, timerLabel } from "../messages/ChatTools.jsx";
 import { sendExtra, pinnedMessage, live } from "../messages/chatTools";
 import { useHistorySearch, useExpiry } from "../messages/useHistorySearch";
 import MessageList from "../messages/MessageList";
+import { useEncryptedText, EncryptionSettings } from "../messages/Encryption";
+import { deviceDB } from "../messages/deviceStore";
+import { trustKey } from "../messages/sealed";
 import MessageComposer from "../messages/MessageComposer";
 export default function ChatView({
   chat,
@@ -54,6 +58,7 @@ export default function ChatView({
   loadMore,
 }) {
   const { t, open, user, settings } = useApp();
+  const secure = useEncryptedText(user.id, chat.chat_id);
   const history = useRealtimeMessages(chat, cache);
   const [members, setMembers] = useState({});
   useEffect(() => {
@@ -179,9 +184,22 @@ export default function ChatView({
     );
   }
   async function send(body) {
-    if (context?.kind === "edit") await change(context.message, "edit", body);
+    if (db && (secure.trusted === undefined || secure.error))
+      throw Error("Device storage unavailable");
+    if (
+      db &&
+      !secure.trusted &&
+      (await (await deviceDB()).get("trusted", trustKey(user.id, chat.chat_id)))
+    )
+      throw Error("Encryption preference changed");
+    if (db && secure.trusted) {
+      const sealed = await secure.encrypt(body);
+      await outbox.send(chat.chat_id, "Encrypted text", null, false, sealed);
+    } else if (context?.kind === "edit")
+      await change(context.message, "edit", body);
     else if (db && lifetime) await share({ kind: "text" }, null, body);
-    else if (db) outbox.send(chat.chat_id, body, context?.message.id ?? null);
+    else if (db)
+      await outbox.send(chat.chat_id, body, context?.message.id ?? null);
     else localSend(body);
     setContext(null);
     setSearch(null);
@@ -261,7 +279,12 @@ export default function ChatView({
                     t("Export chat", "चैट एक्सपोर्ट करें"),
                     () => setTool("export"),
                   ],
-                  ...(!chat.blocked
+                  [
+                    LockKeyhole,
+                    t("Encrypted text", "एन्क्रिप्टेड टेक्स्ट"),
+                    () => setTool("encryption"),
+                  ],
+                  ...(!chat.blocked && !secure.trusted
                     ? [
                         [
                           Clock,
@@ -306,7 +329,18 @@ export default function ChatView({
           />
         </div>
       )}
-      {tool && (
+      {tool === "encryption" && (
+        <EncryptionSettings
+          chat={chat.chat_id}
+          state={secure}
+          close={() => {
+            setTool(null);
+            setContext(null);
+            setLifetime(0);
+          }}
+        />
+      )}
+      {tool && tool !== "encryption" && (
         <ChatTools
           {...{
             tool,
@@ -371,6 +405,7 @@ export default function ChatView({
             )
           }
           message={actionMessage}
+          encrypted={!!secure.trusted}
           blocked={chat.blocked}
           close={() => setActionId(null)}
           compose={(kind) => {
@@ -382,8 +417,12 @@ export default function ChatView({
           more={more}
           paging={paging}
           loadMore={loadMore}
-          forward={(target, body) => {
-            outbox.send(target, body, null, true);
+          forward={async (target, body) => {
+            if (
+              await (await deviceDB()).get("trusted", trustKey(user.id, target))
+            )
+              throw Error("Forward disabled");
+            await outbox.send(target, body, null, true);
             setFeedback(t("Forward queued", "आगे भेजा जा रहा है"));
           }}
         />
@@ -392,6 +431,17 @@ export default function ChatView({
         <div className="toast" role="status">
           {feedback}
         </div>
+      )}
+      {secure.error && db && (
+        <div role="alert">
+          {t("Device storage unavailable.", "स्टोरेज उपलब्ध नहीं है।")}
+        </div>
+      )}
+      {secure.trusted && (
+        <button className="chat-strip" onClick={() => setTool("encryption")}>
+          <LockKeyhole size={16} />
+          {t("Sending end-to-end encrypted text", "एन्क्रिप्टेड टेक्स्ट भेज रहे हैं")}
+        </button>
       )}
       {!!lifetime && (
         <div className="chat-strip">
@@ -440,7 +490,7 @@ export default function ChatView({
       ) : (
         <MessageComposer
           key={context?.kind + ":" + context?.message.id}
-          attach={db ? () => setTool("attach") : null}
+          attach={db && !secure.trusted ? () => setTool("attach") : null}
           signal={signals.signal}
           context={context}
           cancel={() => setContext(null)}
