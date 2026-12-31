@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { db, query } from "../../lib/supabase";
 import { history, historySize, mergeMessages } from "./messages";
 
-export function useRealtimeMessages(chat, cache) {
+export function useRealtimeMessages(chat, cache, covered) {
   const id = chat.chat_id;
   const [list, setList] = useState(() => cache.peek(id) ?? []);
   const [status, setStatus] = useState(list.length ? "ready" : "loading");
@@ -28,7 +28,8 @@ export function useRealtimeMessages(chat, cache) {
     if (db && list.length) cache.put(id, list);
   }, [list, id]);
   useEffect(() => {
-    if (!db || !chat.unread || !latest || latest !== chat.last?.id) return;
+    if (covered || !db || !chat.unread || !latest || latest !== chat.last?.id)
+      return;
     const seen = () => {
       if (!document.hidden)
         query(db.rpc("mark_read", { target: id, seen: latest })).catch(() =>
@@ -38,7 +39,7 @@ export function useRealtimeMessages(chat, cache) {
     seen();
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
-  }, [id, chat.unread, chat.last?.id, latest, revision]);
+  }, [id, chat.unread, chat.last?.id, latest, revision, covered]);
   useEffect(() => {
     if (!db) return;
     let active = true,

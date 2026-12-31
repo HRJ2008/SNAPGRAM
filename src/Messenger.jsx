@@ -25,6 +25,7 @@ import { manage } from "./features/chats/actions";
 import { useOutbox } from "./features/messages/useOutbox";
 import { useAvailability, useDelivered } from "./features/messages/useSignals";
 import Panels from "./Panels";
+import "./settings.css";
 
 export default function Messenger({ stack, initialProfile, initial }) {
   const { user, t, close, open, settings } = useApp();
@@ -82,6 +83,19 @@ export default function Messenger({ stack, initialProfile, initial }) {
     activeChat.current = selected;
   }, [selected]);
   const page = stack.at(-1);
+  const inSettings = stack[0] === "settings";
+  const detail = inSettings && stack.length > 1;
+  const [compact, setCompact] = useState(
+    () => matchMedia("(max-width: 760px)").matches,
+  );
+  useEffect(() => {
+    const screen = matchMedia("(max-width: 760px)");
+    const resize = () => setCompact(screen.matches);
+    resize();
+    screen.addEventListener("change", resize);
+    return () => screen.removeEventListener("change", resize);
+  }, []);
+  const covered = detail || (inSettings && compact);
   function local(next) {
     if (!save("demo", next)) {
       setWarning(true);
@@ -253,14 +267,14 @@ export default function Messenger({ stack, initialProfile, initial }) {
     };
   }, [user.id, revision]);
   useEffect(() => {
-    if (!chat?.unread || db) return;
+    if (covered || !chat?.unread || db) return;
     const next = {
       ...data,
       chats: chats.map((c) => (c === chat ? { ...c, unread: false } : c)),
     };
     if (!save("demo", next)) setWarning(true);
     setData(next);
-  }, [selected, chat?.unread, chat?.last?.id]);
+  }, [selected, chat?.unread, chat?.last?.id, covered]);
   async function loadMore() {
     setPaging(true);
     try {
@@ -388,11 +402,13 @@ export default function Messenger({ stack, initialProfile, initial }) {
   }
   return (
     <main
-      className={"messenger" + (chat ? " viewing" : "")}
+      className={"messenger" + (chat && !inSettings ? " viewing" : "")}
+      data-settings={inSettings ? (detail ? "detail" : "menu") : undefined}
       data-theme={settings.theme}
     >
       <aside>
         <ChatList
+          settingsPage={inSettings ? stack[1] || "settings" : null}
           {...{
             profile,
             cache,
@@ -439,6 +455,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
       )}
       {chat ? (
         <ChatView
+          covered={covered}
           key={chat.chat_id + ":" + (chat.cleared_through ?? 0)}
           cache={cache}
           preference={preference}

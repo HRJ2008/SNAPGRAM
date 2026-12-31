@@ -228,7 +228,7 @@ test("chat creation, composer, search, profile and reset", async ({ page }) => {
   await expect(page.locator(".me")).toHaveText("N");
   await button(page, "Settings").click();
   await button(page, "Reset chats").click();
-  await button(page, "Reset chats").click();
+  await button(page.getByRole("dialog"), "Reset chats").click();
   await expect(page.locator(".entry")).toHaveCount(5);
   await button(page, "Settings").click();
   await button(page, "Exit").click();
@@ -262,6 +262,43 @@ test("desktop inbox separates navigation, conversations and chat", async ({
   );
   expect(bounds.chat.width).toBeGreaterThan(bounds.conversations.width);
 });
+test("settings replace the conversation and preserve the draft", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openChatFixture(page);
+  const chat = page.locator(".chat");
+  const menu = page.getByRole("navigation", { name: "Settings" });
+  const detail = page.getByRole("dialog");
+  await chat.locator("textarea").fill("Keep this draft");
+  await button(page, "Settings").click();
+  await expect(chat).toBeVisible();
+  await expect(menu).toBeVisible();
+  const bounds = await chat.boundingBox();
+  await button(menu, "Appearance").click();
+  await expect(detail).toHaveAccessibleName("Appearance");
+  await expect(chat).toBeHidden();
+  expect(await detail.boundingBox()).toEqual(bounds);
+  await button(detail, "Light mode").click();
+  await menu.getByText("View profile").click();
+  await expect(detail).toHaveAccessibleName("Profile");
+  await expect(detail.getByLabel("Display name")).toBeVisible();
+  await audit(page);
+  await button(menu, "Accessibility").click();
+  await button(detail, "Animations").click();
+  await button(detail, "Back").click();
+  await expect(detail).toHaveAccessibleName("Accessibility");
+  await page.keyboard.press("Escape");
+  await expect(chat).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 680 });
+  await expect(chat).toBeHidden();
+  await menu.getByText("View profile").click();
+  await expect(menu).toBeHidden();
+  await expect(detail).toHaveAccessibleName("Profile");
+  await checkLayout(page);
+  await button(detail, "Back").click();
+  await button(menu, "Close settings").click();
+  await expect(chat.locator("textarea")).toHaveValue("Keep this draft");
+});
+
 test("bottom controls, chat menus and saved appearance", async ({ page }) => {
   await openChatFixture(page);
   const chat = page.locator(".chat");

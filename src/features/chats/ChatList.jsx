@@ -23,9 +23,11 @@ import { db } from "../../lib/supabase";
 import { validUsername, searchUsername } from "../contacts/contacts";
 import { IdSearch } from "../contacts/ContactList";
 import MoreActions from "./MoreActions";
+import { SettingsMenu } from "../../Panels";
 import CallsPane from "../calls/CallsPane";
 
 export default function ChatList({
+  settingsPage,
   profile,
   pending,
   calls,
@@ -40,7 +42,7 @@ export default function ChatList({
   loaded,
   create,
 }) {
-  const { open, t, settings, leave } = useApp();
+  const { open, t, settings, leave, close, showSetting } = useApp();
   const [filter, setFilter] = useState("");
   const [archived, setArchived] = useState(false);
   const [unread, setUnread] = useState(false);
@@ -84,32 +86,55 @@ export default function ChatList({
     db &&
     validUsername(username) &&
     !results.some((c) => c.peer.snapgram_id?.toLowerCase() === normalized);
+  const rail = (
+    <div className="rail-head">
+      <Brand />
+      <IconButton
+        label={t("Calls", "कॉल")}
+        icon={Phone}
+        aria-pressed={showCalls && !settingsPage}
+        onClick={() => {
+          close();
+          setShowCalls(!!settingsPage || !showCalls);
+        }}
+      />
+      <IconButton
+        label={t("Settings", "सेटिंग्स")}
+        icon={Settings}
+        aria-pressed={!!settingsPage && settingsPage !== "profile"}
+        onClick={() => {
+          setShowCalls(false);
+          if (settingsPage === "settings") close();
+          else showSetting();
+        }}
+      />
+      {profile && (
+        <button
+          className="me"
+          title={t("Profile", "प्रोफ़ाइल")}
+          aria-label={t("Profile", "प्रोफ़ाइल")}
+          aria-pressed={settingsPage === "profile"}
+          onClick={() => {
+            setShowCalls(false);
+            showSetting("profile");
+          }}
+        >
+          <Avatar name={profile.display_name} />
+        </button>
+      )}
+    </div>
+  );
+  if (settingsPage) {
+    return (
+      <>
+        {rail}
+        <SettingsMenu profile={profile} current={settingsPage} />
+      </>
+    );
+  }
   return (
     <>
-      <div className="rail-head">
-        <Brand />
-        <IconButton
-          label={t("Calls", "कॉल")}
-          icon={Phone}
-          aria-pressed={showCalls}
-          onClick={() => setShowCalls(!showCalls)}
-        />
-        <IconButton
-          label={t("Settings", "सेटिंग्स")}
-          icon={Settings}
-          onClick={() => open("settings")}
-        />
-        {profile && (
-          <button
-            className="me"
-            title={t("Profile", "प्रोफ़ाइल")}
-            aria-label={t("Profile", "प्रोफ़ाइल")}
-            onClick={() => open("profile")}
-          >
-            <Avatar name={profile.display_name} />
-          </button>
-        )}
-      </div>
+      {rail}
       <div className="conversation-pane">
         {showCalls ? (
           <CallsPane

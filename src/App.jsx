@@ -59,7 +59,10 @@ export default function App() {
   const [error, setError] = useState("");
   const hi = settings.lang === "hi";
   const t = (en, hindi) => (hi ? hindi : en);
-  const open = (name) => setStack((s) => [...s, name]);
+  const showSetting = (name) =>
+    setStack(name ? ["settings", name] : ["settings"]);
+  const open = (name) =>
+    setStack((s) => (s.at(-1) === "settings" ? [name] : [...s, name]));
   const back = () => setStack((s) => s.slice(0, -1));
   const close = () => setStack([]);
   const persist = (key, value) => {
@@ -145,7 +148,17 @@ export default function App() {
   if (user === undefined || (!user && splash)) return loading;
   return (
     <Context.Provider
-      value={{ t, open, close, back, user, leave, settings, change }}
+      value={{
+        t,
+        open,
+        close,
+        back,
+        showSetting,
+        user,
+        leave,
+        settings,
+        change,
+      }}
     >
       {error && (
         <button className="toast" role="alert" onClick={() => setError("")}>

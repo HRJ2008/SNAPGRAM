@@ -41,6 +41,7 @@ import { deviceDB } from "../messages/deviceStore";
 import { trustKey } from "../messages/sealed";
 import MessageComposer from "../messages/MessageComposer";
 export default function ChatView({
+  covered,
   chat,
   exit,
   localSend,
@@ -59,7 +60,7 @@ export default function ChatView({
 }) {
   const { t, open, user, settings } = useApp();
   const secure = useEncryptedText(user.id, chat.chat_id);
-  const history = useRealtimeMessages(chat, cache);
+  const history = useRealtimeMessages(chat, cache, covered);
   const [members, setMembers] = useState({});
   useEffect(() => {
     if (chat.group_name)

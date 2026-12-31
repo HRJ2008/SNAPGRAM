@@ -1,0 +1,231 @@
+.messenger[data-settings] {
+  --settings-height: clamp(68px, 9.6dvh, 92px);
+  --settings-gutter: clamp(12px, 1.25vw, 22px);
+  --mint: color-mix(in srgb, var(--selected) 68%, var(--canvas));
+}
+.messenger[data-settings="detail"] > :is(.chat, .welcome-chat) {
+  visibility: hidden;
+  grid-area: 1 / 2;
+}
+.settings-menu header,
+.setting-item,
+.profile-link {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.1vw, 20px);
+}
+.settings-menu header {
+  flex: none;
+  min-height: var(--settings-height);
+  padding-inline: var(--settings-gutter);
+}
+.settings-menu h1 {
+  font-size: clamp(1.6rem, 2vw, 2.15rem);
+}
+.settings-scroll {
+  padding: 10px var(--settings-gutter) 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.profile-link,
+.setting-item {
+  width: 100%;
+  text-align: left;
+  font-size: clamp(1rem, 1.2vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.setting-item > span,
+.profile-link > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-link {
+  border-radius: 20px;
+  background: var(--mint);
+  padding: clamp(12px, 1vw, 18px);
+}
+.profile-link .avatar {
+  width: clamp(46px, 3.8vw, 64px);
+  height: auto;
+  aspect-ratio: 1;
+  font-size: clamp(1.25rem, 1.7vw, 1.7rem);
+}
+.profile-link strong {
+  display: block;
+  font-size: 1.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile-link small,
+.setting-item small {
+  font-size: 0.9em;
+  font-weight: 400;
+  color: var(--muted);
+}
+.profile-link small {
+  display: block;
+  margin-top: 4px;
+}
+.settings-menu h2 {
+  color: var(--muted);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  font-size: clamp(0.8rem, 1vw, 1.04rem);
+  margin: clamp(20px, 3.1dvh, 32px) 6px 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.setting-item {
+  min-height: clamp(52px, 6.5dvh, 66px);
+  padding: 10px 7px;
+  border-bottom: 1px solid var(--line);
+}
+.setting-item svg:first-child,
+.profile-link > svg {
+  color: var(--green);
+}
+.setting-item svg:first-child {
+  width: 1.4em;
+  height: 1.4em;
+}
+.setting-item.danger {
+  border: 0;
+  margin-top: 16px;
+}
+.setting-item.danger svg {
+  color: inherit;
+}
+.setting-item:hover {
+  background: var(--soft);
+}
+.settings-menu button[aria-current],
+.profile-link:hover {
+  background: var(--selected);
+}
+.setting-item[aria-current] {
+  color: var(--green);
+  border-radius: 12px;
+  border-color: transparent;
+}
+.rail-head .me[aria-pressed="true"] {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.settings-detail {
+  grid-area: 1 / 2;
+  min-width: 0;
+  background: var(--canvas);
+}
+.settings-detail .panel {
+  height: 100%;
+  max-height: none;
+  padding: 0;
+}
+.settings-detail .panel-head {
+  padding: 10px var(--settings-gutter);
+  min-height: var(--settings-height);
+  border-bottom: 1px solid var(--line);
+}
+.settings-detail .panel-body {
+  flex: 1;
+  margin: 0;
+  padding: clamp(20px, 4vw, 52px) max(24px, (100% - 620px) / 2)
+    max(28px, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.settings-detail .row {
+  font-size: 1.08rem;
+  padding-block: 20px;
+}
+.settings-detail .row > svg:first-child {
+  color: var(--green);
+}
+.profile-summary {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 26px 16px;
+  background: var(--mint);
+  border-radius: 22px;
+  gap: 4px;
+}
+.profile-summary .avatar {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 10px;
+  font-size: 2.3rem;
+}
+.profile-summary strong {
+  font-size: 1.35rem;
+}
+.profile-summary span:not(.avatar) {
+  color: var(--muted);
+}
+.profile-form .id-line {
+  color: var(--green);
+}
+.profile-form .primary {
+  align-self: flex-start;
+}
+@media (min-width: 761px) {
+  .messenger[data-settings] {
+    grid-template-columns: clamp(378px, 35%, 580px) minmax(0, 1fr);
+  }
+  .messenger[data-settings] > aside {
+    grid-template-columns: clamp(74px, 5.6vw, 94px) minmax(0, 1fr);
+  }
+  [data-settings] .rail-head .icon {
+    border-radius: 15px;
+    width: clamp(46px, 3.5vw, 58px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  [data-settings] .rail-head .brand {
+    font-size: clamp(0.68rem, 0.85vw, 0.88rem);
+  }
+  [data-settings] .rail-head .brand img,
+  [data-settings] .me .avatar {
+    width: clamp(40px, 2.9vw, 48px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  [data-settings] .rail-head .icon svg,
+  [data-settings] .settings-menu header svg {
+    width: 24px;
+    height: 24px;
+  }
+  [data-settings] .chat-head {
+    min-height: var(--settings-height);
+  }
+  [data-settings][data-theme="light"] .chat[data-wall="default"] {
+    background-image: linear-gradient(165deg, #cdc0ee, #e1c9e7 54%, #f3d5de);
+    background-size: cover;
+  }
+  [data-settings] .bubble {
+    border-radius: 20px;
+  }
+}
+@media (max-width: 760px) {
+  .messenger[data-settings] > :is(.chat, .welcome-chat),
+  .messenger[data-settings="detail"] > aside {
+    display: none;
+  }
+  .settings-detail {
+    grid-area: 1 / 1;
+  }
+  .messenger[data-settings] {
+    --settings-gutter: 16px;
+    --settings-height: 68px;
+  }
+  .settings-detail .panel-body {
+    padding-inline: 18px;
+  }
+  .profile-form .primary {
+    align-self: stretch;
+  }
+}

@@ -28,35 +28,36 @@ export function Profile({ profile, update }) {
     }
   }
   return (
-    <form className="stack" onSubmit={submit}>
-      <Avatar name={name.trim() || "?"} />
+    <form className="stack profile-form" onSubmit={submit}>
+      <div className="profile-summary">
+        <Avatar name={name.trim() || "?"} />
+        <strong>{name.trim() || profile.display_name}</strong>
+        {db && <span>{user.email}</span>}
+      </div>
       {db && (
-        <>
-          <span>{user.email}</span>
-          <div>
-            {t("Your username", "आपका यूज़रनेम")}
-            <div className="id-line">
-              <code>@{profile.snapgram_id}</code>
-              <IconButton
-                label={t("Copy username", "यूज़रनेम कॉपी करें")}
-                icon={Copy}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(profile.snapgram_id);
-                    setNotice(t("Copied", "कॉपी किया"));
-                  } catch {
-                    setNotice(
-                      t(
-                        "Select the username and copy it manually.",
-                        "यूज़रनेम चुनकर कॉपी करें।",
-                      ),
-                    );
-                  }
-                }}
-              />
-            </div>
+        <div>
+          {t("Your username", "आपका यूज़रनेम")}
+          <div className="id-line">
+            <code>@{profile.snapgram_id}</code>
+            <IconButton
+              label={t("Copy username", "यूज़रनेम कॉपी करें")}
+              icon={Copy}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(profile.snapgram_id);
+                  setNotice(t("Copied", "कॉपी किया"));
+                } catch {
+                  setNotice(
+                    t(
+                      "Select the username and copy it manually.",
+                      "यूज़रनेम चुनकर कॉपी करें।",
+                    ),
+                  );
+                }
+              }}
+            />
           </div>
-        </>
+        </div>
       )}
       <label>
         {t("Display name", "नाम")}

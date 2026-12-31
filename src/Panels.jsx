@@ -13,15 +13,14 @@ import {
   Headphones,
   FileText,
   LogOut,
-  UserRound,
+  MonitorSmartphone,
   ShieldCheck,
   Trash2,
   Sun,
   Moon,
-  SunMoon,
   Bell,
 } from "lucide-react";
-import { useApp, IconButton } from "./ui";
+import { useApp, IconButton, Avatar } from "./ui";
 import { db } from "./lib/supabase";
 import { PrivacyPolicy, TermsOfService } from "./Legal";
 import Devices from "./features/auth/Devices";
@@ -29,30 +28,8 @@ import Notifications from "./features/Notifications";
 import { LockForm } from "./features/auth/AppLock";
 import Support from "./Support";
 
-export default function Panels({ stack, children, reset }) {
-  const { t, settings, change, back, open, close, leave } = useApp();
-  const ref = useRef(null);
-  const page = stack.at(-1);
-  useEffect(() => {
-    if (!page) return;
-    const dialog = ref.current;
-    const trigger = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      trigger?.focus();
-    };
-  }, [Boolean(page)]);
-  useEffect(() => {
-    if (page) {
-      const body = ref.current.querySelector(".panel-body");
-      body.scrollTop = 0;
-      if (body.scrollHeight > body.clientHeight) body.focus();
-      else ref.current.querySelector("h2").focus();
-    }
-  }, [page]);
-  if (!page) return null;
-  const titles = {
+function panelTitles(t) {
+  return {
     devices: t("Devices and account", "डिवाइस और अकाउंट"),
     language: t("App language", "ऐप की भाषा"),
     access: t("Accessibility", "ऐक्सेसिबिलिटी"),
@@ -75,6 +52,128 @@ export default function Panels({ stack, children, reset }) {
     leaveGroup: t("Leave group", "ग्रुप छोड़ें"),
     reset: t("Reset chats", "चैट रीसेट करें"),
   };
+}
+
+export function SettingsMenu({ profile, current }) {
+  const { t, settings, leave, close, showSetting } = useApp();
+  const titles = panelTitles(t);
+  const menu = useRef(null);
+  const last = useRef(null);
+  useEffect(() => {
+    if (current === "settings") {
+      (last.current || menu.current.querySelector("h1")).focus();
+    } else {
+      last.current = menu.current.querySelector('[aria-current="page"]');
+    }
+  }, [current]);
+  function item(name, Icon, value) {
+    return (
+      <button
+        className="setting-item"
+        aria-label={titles[name]}
+        aria-current={current === name ? "page" : undefined}
+        onClick={() => showSetting(name)}
+      >
+        <Icon />
+        <span>{titles[name]}</span>
+        {value && <small>{value}</small>}
+        <ChevronRight size={18} />
+      </button>
+    );
+  }
+  return (
+    <nav
+      className="settings-menu conversation-pane"
+      ref={menu}
+      aria-label={titles.settings}
+    >
+      <header>
+        <IconButton
+          icon={ArrowLeft}
+          label={t("Close settings", "सेटिंग्स बंद करें")}
+          onClick={close}
+        />
+        <h1 tabIndex={-1}>{titles.settings}</h1>
+      </header>
+      <div className="settings-scroll">
+        {profile && (
+          <button
+            className="profile-link"
+            aria-current={current === "profile" ? "page" : undefined}
+            onClick={() => showSetting("profile")}
+          >
+            <Avatar name={profile.display_name} />
+            <span>
+              <strong>{profile.display_name}</strong>
+              <small>{t("View profile", "प्रोफ़ाइल देखें")}</small>
+            </span>
+            <ChevronRight size={21} />
+          </button>
+        )}
+        <h2>{t("Preferences", "प्राथमिकताएँ")}</h2>
+        {item(
+          "appearance",
+          Sun,
+          settings.theme === "light" ? t("Light", "लाइट") : t("Night", "नाइट"),
+        )}
+        {db && item("alerts", Bell)}
+        {item("language", Globe, settings.lang === "hi" ? "हिन्दी" : "English")}
+        {item("access", Accessibility)}
+        {db && item("devices", MonitorSmartphone)}
+        <h2>{t("Help & legal", "सहायता और कानूनी जानकारी")}</h2>
+        {item("support", Headphones)}
+        {item("privacy", ShieldCheck)}
+        {item("terms", FileText)}
+        {!db && item("reset", Trash2)}
+        <button className="setting-item danger" onClick={() => leave()}>
+          <LogOut />
+          {db ? t("Sign out", "साइन आउट") : t("Exit", "बाहर जाएँ")}
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+export default function Panels({ stack, children, reset }) {
+  const { t, settings, change, back, open, close } = useApp();
+  const ref = useRef(null);
+  const page = stack.at(-1);
+  const inline = stack[0] === "settings";
+  const modal = !!page && !inline;
+  useEffect(() => {
+    if (!inline) return;
+    function escape(event) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      )
+        back();
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [inline, back]);
+  useEffect(() => {
+    if (!modal) return;
+    const dialog = ref.current;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      trigger?.focus();
+    };
+  }, [modal]);
+  useEffect(() => {
+    if (ref.current) {
+      const body = ref.current.querySelector(".panel-body");
+      body.scrollTop = 0;
+      if (body.scrollHeight > body.clientHeight) body.focus();
+      else ref.current.querySelector("h2").focus();
+    }
+  }, [page]);
+  if (!page || page === "settings") return null;
+  const Container = inline ? "section" : "dialog";
+  const titles = panelTitles(t);
   function row(name, Icon) {
     return (
       <button className="row" onClick={() => open(name)}>
@@ -99,8 +198,9 @@ export default function Panels({ stack, children, reset }) {
     );
   }
   return (
-    <dialog
-      className="panel-dialog"
+    <Container
+      role={inline ? "dialog" : undefined}
+      className={inline ? "settings-detail" : "panel-dialog"}
       ref={ref}
       aria-labelledby="panel-title"
       onCancel={(e) => {
@@ -108,7 +208,7 @@ export default function Panels({ stack, children, reset }) {
         back();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (!inline && e.target === ref.current) close();
       }}
     >
       <div className="panel">
@@ -201,24 +301,6 @@ export default function Panels({ stack, children, reset }) {
           {page === "support" && <Support />}
           {page === "privacy" && <PrivacyPolicy />}
           {page === "terms" && <TermsOfService />}
-          {page === "settings" && (
-            <>
-              {row("profile", UserRound)}
-              {row("appearance", SunMoon)}
-              {db && row("alerts", Bell)}
-              {db && row("devices", ShieldCheck)}
-              {row("language", Globe)}
-              {row("access", Accessibility)}
-              {row("support", Headphones)}
-              {row("privacy", ShieldCheck)}
-              {row("terms", FileText)}
-              {!db && row("reset", Trash2)}
-              <button className="row danger" onClick={leave}>
-                <LogOut />
-                {db ? t("Sign out", "साइन आउट") : t("Exit", "बाहर जाएँ")}
-              </button>
-            </>
-          )}
           {page === "reset" && (
             <div className="stack">
               <p>
@@ -238,6 +320,6 @@ export default function Panels({ stack, children, reset }) {
           {children}
         </div>
       </div>
-    </dialog>
+    </Container>
   );
 }
