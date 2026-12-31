@@ -111,6 +111,7 @@ test("privacy and terms are readable before sign-in and in Settings", async ({
         "Personal Information",
         "Profile Visibility",
         "Messages and Security",
+        "Shared files and location",
         "Voice and Video Calls",
         "Local Preferences",
       ],
@@ -510,6 +511,297 @@ async function openOtpForm(
   return requests;
 }
 
+test("message actions and offline delivery recover once after reconnect", async ({
+  page,
+  context,
+}) => {
+  await openOtpForm(page);
+  const peer = { display_name: "Asha", snapgram_id: "Asha_001" };
+  const rows = [
+    {
+      id: 1,
+      body: "Original",
+      sender_id: "peer",
+      chat_id: "first",
+      created_at: new Date().toISOString(),
+    },
+  ];
+  const sent = [];
+  await page.route("**/rest/v1/chat_members**", (route) =>
+    route.fulfill({
+      json: [{ chat_id: "first", activity: 1, peer, last: rows[0] }],
+    }),
+  );
+  await page.route("**/rest/v1/messages**", (route) =>
+    route.fulfill({ json: [...rows].reverse() }),
+  );
+  await page.route("**/rest/v1/rpc/**", (route) => {
+    const req = route.request(),
+      p = req.postDataJSON();
+    if (req.url().endsWith("/send_message")) {
+      sent.push(p);
+      const m = {
+        id: rows.length + 1,
+        client_id: p.nonce,
+        chat_id: p.target,
+        sender_id: "test-user",
+        reply_to: p.parent,
+        body: p.content,
+        forwarded: p.forwarded,
+        created_at: new Date().toISOString(),
+      };
+      rows.push(m);
+      return route.fulfill({ json: m });
+    }
+    if (req.url().endsWith("/change_message")) {
+      const m = rows.find((r) => r.id === p.target);
+      m.revision = (m.revision || 0) + 1;
+      if (p.action === "edit") m.body = p.content;
+      if (p.action === "react") m.reactions = { "test-user": p.content };
+      if (p.action === "delete") m.deleted_at = new Date().toISOString();
+      return route.fulfill({ json: m });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await page.locator(".entry").first().click();
+  const actions = async (i, name) => {
+    await page.locator(".bubble").nth(i).locator(".message-more").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name, exact: true })
+      .click();
+  };
+  await actions(0, "❤️");
+  await expect(page.locator(".reaction-counts")).toContainText("❤️");
+  await actions(0, "Reply");
+  await context.setOffline(true);
+  await page.locator(".composer textarea").fill("Queued response");
+  await button(page, "Send").click();
+  await expect(page.getByRole("img", { name: "Sending" })).toBeVisible();
+  expect(sent.length).toBe(0);
+  await context.setOffline(false);
+  await expect(
+    page.getByRole("img", { name: "Sent", exact: true }),
+  ).toBeVisible();
+  expect(sent.length).toBe(1);
+  expect(sent[0].parent).toBe(1);
+  await actions(1, "Edit");
+  await page.locator(".composer textarea").fill("Updated");
+  await button(page, "Save edit").click();
+  await expect(page.locator(".bubble").nth(1)).toContainText("Updated");
+  await actions(1, "Forward");
+  await page.getByRole("dialog").getByText("Asha").click();
+  await expect(page.locator(".forwarded")).toHaveCount(1);
+  await actions(1, "Delete for everyone");
+  await button(page, "Delete for everyone").click();
+  await expect(page.locator(".bubble").nth(1)).toContainText("Message deleted");
+  await page.setViewportSize({ width: 360, height: 720 });
+  await checkLayout(page);
+});
+
+test("chat tools share media, manage history and schedule on a small screen", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await openOtpForm(page);
+  const peer = { display_name: "Asha", snapgram_id: "Asha_001" };
+  const first = {
+    id: 42,
+    body: "Latest",
+    sender_id: "peer",
+    chat_id: "first",
+    created_at: new Date().toISOString(),
+  };
+  const prefs = [],
+    extra = [],
+    pending = [];
+  await page.route("**/rest/v1/chat_members**", (r) =>
+    r.fulfill({ json: [{ chat_id: "first", activity: 1, peer, last: first }] }),
+  );
+  await page.route("**/rest/v1/messages**", (r) => {
+    const url = new URL(r.request().url());
+    const data =
+      url.searchParams.has("order") &&
+      url.searchParams.get("order").startsWith("id.asc")
+        ? [{ ...first, id: 1, body: "Export me" }, first]
+        : [first];
+    return r.fulfill({ json: data });
+  });
+  await page.route("**/storage/v1/object/chat-media/**", (r) =>
+    r.fulfill({ json: { Key: "media" } }),
+  );
+  await page.route("**/rest/v1/scheduled_messages**", (r) => {
+    if (r.request().method() === "DELETE")
+      return r.fulfill({ json: pending.pop() });
+    return r.fulfill({ json: pending });
+  });
+  await page.route("**/rest/v1/rpc/**", (r) => {
+    const req = r.request(),
+      p = req.postDataJSON();
+    if (req.url().endsWith("chat_preference")) prefs.push(p);
+    if (req.url().endsWith("schedule_text"))
+      pending.push({ id: p.nonce, body: p.content, due_at: p.scheduled_for });
+    if (req.url().endsWith("search_history"))
+      return r.fulfill({
+        json: [{ ...first, id: 1, body: "Earlier matching text" }],
+      });
+    if (req.url().endsWith("send_extra")) {
+      extra.push(p);
+      return r.fulfill({
+        json: {
+          ...first,
+          sender_id: "test-user",
+          id: 42 + extra.length,
+          attachment: p.extra,
+          body: p.extra.kind,
+        },
+      });
+    }
+    return r.fulfill({ json: {} });
+  });
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await page.locator(".entry").first().click();
+  const option = async (name) => {
+    await button(page, "Chat options").click();
+    await button(page, name).click();
+  };
+  const share = async (name) => {
+    await button(page, "Attach").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name, exact: true })
+      .click();
+  };
+  await button(page, "Message actions").click();
+  await button(page, "Pin for me").click();
+  await expect(page.locator(".chat-strip")).toContainText("Latest");
+  await button(page, "Unpin").click();
+  await option("Chat wallpaper");
+  await button(page, "Lagoon").click();
+  await expect(page.locator(".chat")).toHaveAttribute("data-wall", "lagoon");
+  await button(page, "Search messages").click();
+  await page.getByLabel("Search entire chat").fill("Earlier");
+  await expect(page.locator(".bubble")).toContainText("Earlier matching text");
+  await button(page, "Search messages").click();
+  await option("Export chat");
+  const saved = page.waitForEvent("download");
+  await button(page, "Download transcript").click();
+  expect(await readFile(await (await saved).path(), "utf8")).toContain(
+    "Export me",
+  );
+  await option("Schedule message");
+  await page.getByLabel("Scheduled text").fill("Future reminder");
+  const date = new Date(Date.now() + 86400000);
+  await page
+    .locator("input[type=datetime-local]")
+    .fill(date.toISOString().slice(0, 16));
+  await button(page, "Schedule").click();
+  await expect(page.getByRole("dialog")).toContainText("Future reminder");
+  await button(page, "Cancel scheduled message").click();
+  await expect(page.getByRole("dialog")).not.toContainText("Future reminder");
+  await button(page, "Close").click();
+  await option("Disappearing messages");
+  await button(page, "1 hour").click();
+  await share("Stickers");
+  await button(page, "🥳").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(extra[0].lifetime).toBe(3600);
+  await button(page, "Turn off timer").click();
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 12.91, longitude: 77.55 });
+  await share("Location");
+  await button(page, "Get current location").click();
+  await button(page, "Send this location").click();
+  await share("Contact");
+  await page.getByRole("dialog").getByText(/Asha/).click();
+  for (const [kind, name, mimeType] of [
+    ["Photo", "one.png", "image/png"],
+    ["Video", "one.mp4", "video/mp4"],
+    ["Document", "one.pdf", "application/pdf"],
+    ["GIF", "one.gif", "image/gif"],
+  ]) {
+    await share(kind);
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name, mimeType, buffer: Buffer.from("fixture") });
+    if (kind === "Photo") await page.getByLabel("View once").check();
+    await button(page, "Send file").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  expect(extra.map((row) => row.extra.kind)).toEqual([
+    "sticker",
+    "location",
+    "contact",
+    "photo",
+    "video",
+    "document",
+    "gif",
+  ]);
+  expect(extra[3].extra.once).toBe(true);
+  await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 200;
+    const context = canvas.getContext("2d");
+    window.qaTracks = [];
+    navigator.mediaDevices.getUserMedia = async ({ video }) => {
+      let stream;
+      if (video) {
+        stream = canvas.captureStream(12);
+        context.fillRect(0, 0, 320, 200);
+      } else {
+        const audio = new AudioContext();
+        const dest = audio.createMediaStreamDestination();
+        const silence = audio.createConstantSource();
+        silence.offset.value = 0;
+        silence.connect(dest);
+        silence.start();
+        await audio.resume();
+        stream = dest.stream;
+      }
+      window.qaTracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  await share("Camera");
+  await button(page, "Open camera").click();
+  await button(page, "Take photo").click();
+  await button(page, "Send file").click();
+  await share("Voice message");
+  await button(page, "Record voice").click();
+  await page.getByRole("button", { name: /Stop recording.*1s/ }).click();
+  await button(page, "Send file").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(extra.slice(-2).map((row) => row.extra.kind)).toEqual([
+    "photo",
+    "voice",
+  ]);
+  expect(
+    await page.evaluate(() =>
+      window.qaTracks.every((track) => track.readyState === "ended"),
+    ),
+  ).toBe(true);
+  await checkLayout(page);
+  await option("Archive chat");
+  await expect(page.locator(".entry")).toHaveCount(0);
+  await button(page, "Archived").click();
+  await page.locator(".entry").first().click();
+  await option("Unarchive chat");
+  await button(page, "All").click();
+  await expect(page.locator(".entry")).toHaveCount(1);
+  expect(prefs.map((p) => p.setting)).toEqual([
+    "pin",
+    "pin",
+    "wallpaper",
+    "archive",
+    "archive",
+  ]);
+});
+
 test("app lock covers chats on reload and validates the PIN", async ({
   page,
 }) => {
@@ -600,7 +892,7 @@ test("parallel startup, cached chats, menus, groups, stars and moderation", asyn
     }
     if (req.url().endsWith("/group_contacts"))
       return route.fulfill({ json: [] });
-    actions.push(body.action ?? body.reason);
+    if (body.action || body.reason) actions.push(body.action ?? body.reason);
     return route.fulfill({ json: {} });
   });
   await page.locator(".otp-boxes input").first().fill("012345");

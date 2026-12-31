@@ -17,6 +17,8 @@ import {
   Circle,
 } from "lucide-react";
 import { useApp, Brand, IconButton, Avatar } from "../../ui";
+import { useExpiry } from "../messages/useHistorySearch";
+import { live } from "../messages/chatTools";
 import { db } from "../../lib/supabase";
 import { validUsername, searchUsername } from "../contacts/contacts";
 import { IdSearch } from "../contacts/ContactList";
@@ -25,6 +27,7 @@ import CallsPane from "../calls/CallsPane";
 
 export default function ChatList({
   profile,
+  pending,
   calls,
   cache,
   onChange,
@@ -39,6 +42,7 @@ export default function ChatList({
 }) {
   const { open, t, settings, leave } = useApp();
   const [filter, setFilter] = useState("");
+  const [archived, setArchived] = useState(false);
   const [unread, setUnread] = useState(false);
   const [checked, setChecked] = useState(null);
   function toggle(id) {
@@ -56,19 +60,23 @@ export default function ChatList({
   const [showCalls, setShowCalls] = useState(false);
   useEffect(() => {
     setShowCalls(false);
+    if (selected)
+      setArchived(!!chats.find((c) => c.chat_id === selected)?.archived);
     if (selected && !chats.find((c) => c.chat_id === selected)?.last) {
       setFilter("");
       setUnread(false);
     }
   }, [selected]);
+  useExpiry(chats.flatMap((c) => (c.last ? [c.last] : [])));
   const term = filter.trim().toLowerCase();
   const username = searchUsername(filter);
   const normalized = username.toLowerCase();
   const results = chats.filter(
     (c) =>
+      !!c.archived === archived &&
       (!unread || c.unread) &&
-      ([c.peer.display_name, c.last?.body].some((v) =>
-        v?.toLowerCase().includes(term),
+      ([c.peer.display_name, c.last && live(c.last) ? c.last.body : ""].some(
+        (v) => v?.toLowerCase().includes(term),
       ) ||
         (normalized && c.peer.snapgram_id?.toLowerCase().includes(normalized))),
   );
@@ -177,12 +185,26 @@ export default function ChatList({
                   {[false, true].map((v) => (
                     <button
                       key={String(v)}
-                      aria-pressed={v === unread}
-                      onClick={() => setUnread(v)}
+                      aria-pressed={!archived && v === unread}
+                      onClick={() => {
+                        setArchived(false);
+                        setUnread(v);
+                      }}
                     >
                       {v ? t("Unread", "बिना पढ़े") : t("All", "सभी")}
                     </button>
                   ))}
+                  {db && (
+                    <button
+                      aria-pressed={archived}
+                      onClick={() => {
+                        setArchived(true);
+                        setUnread(false);
+                      }}
+                    >
+                      {t("Archived", "आर्काइव")}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -200,6 +222,7 @@ export default function ChatList({
                 />
               )}
               {results.map((c) => {
+                const queued = pending.findLast((m) => m.chat_id === c.chat_id);
                 const date = c.last && new Date(c.last.created_at);
                 return (
                   <button
@@ -229,8 +252,14 @@ export default function ChatList({
                     <span className="cell">
                       <strong>{c.peer.display_name}</strong>
                       <span>
-                        {c.last?.body ||
-                          t("No messages yet", "अभी कोई मैसेज नहीं")}
+                        {queued
+                          ? (queued.failed
+                              ? t("Failed · ", "विफल · ")
+                              : t("Sending · ", "भेज रहे हैं · ")) + queued.body
+                          : c.last && !live(c.last)
+                            ? t("Message expired", "मैसेज समाप्त हुआ")
+                            : c.last?.body ||
+                              t("No messages yet", "अभी कोई मैसेज नहीं")}
                       </span>
                     </span>
                     <span className="meta">
@@ -267,12 +296,17 @@ export default function ChatList({
                           "No matches in loaded chats",
                           "लोड की गई चैट में कुछ नहीं मिला",
                         )
-                      : unread
-                        ? t("All caught up", "सभी पढ़े गए")
-                        : t(
-                            "No chats yet. Start a new chat.",
-                            "अभी कोई चैट नहीं। नई चैट शुरू करें।",
-                          )}
+                      : archived
+                        ? t(
+                            "No archived chats on this page",
+                            "इस पेज पर आर्काइव चैट नहीं हैं",
+                          )
+                        : unread
+                          ? t("All caught up", "सभी पढ़े गए")
+                          : t(
+                              "No chats yet. Start a new chat.",
+                              "अभी कोई चैट नहीं। नई चैट शुरू करें।",
+                            )}
                 </p>
               )}
               {more && (

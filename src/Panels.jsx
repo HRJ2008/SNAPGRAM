@@ -18,11 +18,12 @@ import {
   Trash2,
   Sun,
   Moon,
-  SunMoon,
+  SunMoon, Bell,
 } from "lucide-react";
 import { useApp, IconButton } from "./ui";
 import { db } from "./lib/supabase";
 import { PrivacyPolicy, TermsOfService } from "./Legal";
+import Notifications from "./features/Notifications";
 import { LockForm } from "./features/auth/AppLock";
 import Support from "./Support";
 
@@ -57,6 +58,7 @@ export default function Panels({ stack, children, reset }) {
     terms: t("Terms of Service", "सेवा की शर्तें"),
     privacy: t("Privacy Policy", "प्राइवेसी पॉलिसी"),
     settings: t("Settings", "सेटिंग्स"),
+    alerts:t("Privacy and alerts","प्राइवेसी और अलर्ट"),
     appearance: t("Appearance", "दिखावट"),
     profile: t("Profile", "प्रोफ़ाइल"),
     create: t("New chat", "नई चैट"),
@@ -190,6 +192,7 @@ export default function Panels({ stack, children, reset }) {
               </p>
             </>
           )}
+          {page==="alerts"&&<Notifications/>}
           {page === "lock" && <LockForm />}
           {page === "support" && <Support />}
           {page === "privacy" && <PrivacyPolicy />}
@@ -198,6 +201,7 @@ export default function Panels({ stack, children, reset }) {
             <>
               {row("profile", UserRound)}
               {row("appearance", SunMoon)}
+              {db && row("alerts",Bell)}
               {row("language", Globe)}
               {row("access", Accessibility)}
               {row("support", Headphones)}

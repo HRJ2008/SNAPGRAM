@@ -28,7 +28,7 @@ async function setup(page, id, peer) {
           return new Proxy({data},{get:(obj,key)=>key==='then'?undefined:key==='data'?data:function(){return this}})
         },
         channel(topic){return {
-          on(type,filter,fn){if(type==='broadcast')bus.onmessage=e=>fn({payload:e.data});return this;},
+          on(type,filter,fn){if(type==='broadcast'&&filter.event==='signal')bus.onmessage=e=>fn({payload:e.data});return this;},
           subscribe(fn){fn('SUBSCRIBED');return this}
         }},
         removeChannel(){},

@@ -1065,6 +1065,22 @@ button.bubble {
 .mine time {
   color: var(--sent-time);
 }
+.message-more {float:right;display:inline-grid;place-items:center;width:24px;height:24px;margin-left:6px;opacity:.72;}
+.message-more:hover {opacity:1;background:#81818133;border-radius:50%}
+.quote, .forwarded {display:block;font-size:.83rem;margin-bottom:5px;}
+.quote {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-left:3px solid var(--green);background:#8882;padding:6px 9px;border-radius:6px;}
+.mine .quote {border-color:currentColor}
+.reactions,.reaction-counts,.pending-tools {display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.reactions {justify-content:space-between;margin:10px 0;}
+.reactions button {font-size:1.35rem;padding:5px;border-radius:12px;}
+.reactions button:hover,.reactions [aria-pressed=true],.reaction-counts [aria-pressed=true]{background:#8884}
+.reaction-counts button {font-size:.83rem;background:#8882;padding:2px 8px;border-radius:20px;margin-top:6px;}
+.ticks {margin-left:4px;vertical-align:middle;stroke-width:2.4}
+.ticks.seen {color:#68d6ff;}
+[data-theme="light"] .ticks.seen {color:#0069ba;}
+.replying {padding:8px 14px;border-left:3px solid var(--green);background:var(--soft);border-radius:12px;margin-bottom:4px;}
+.person .cell .typing {color:var(--green);}
+.action-list {max-width:calc(100vw - 20px)}
 .bubble time {
   display: inline-block;
   font-size: 0.72rem;

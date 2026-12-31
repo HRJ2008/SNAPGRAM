@@ -64,6 +64,7 @@ create publication supabase_realtime;
     "0009_retire_numeric_ids",
     "0010_direct_calls",
     "0011_conversations",
+    "0012_messaging",
   ])
     await db.exec(
       await readFile("supabase/migrations/" + file + ".sql", "utf8"),
@@ -259,4 +260,36 @@ create publication supabase_realtime;
   assert.deepEqual(await sql("select * from chat_members where unread"), []);
   await manage("leave", gid);
   assert.deepEqual(await sql("select body from messages"), [{ body: "new" }]);
+  const send = (room,nonce,parent=null) => sql("select * from send_message($1,'Test',$2,$3,false)",[room,nonce,parent]);
+  const nonce=crypto.randomUUID();
+  const [msg]=await send(id,nonce);
+  assert.equal((await send(id,nonce))[0].id,msg.id);
+  await assert.rejects(send(gid,crypto.randomUUID()),/row-level/);
+  const modify=(action,content=null)=>sql("select * from change_message($1,$2,$3)",[msg.id,action,content]);
+  assert.equal((await modify("edit","updated"))[0].body,"updated");
+  await sql("select set_availability(true,true)");
+  await sql("select typing_signal($1,true)",[id]);
+  await login(c);
+  assert.deepEqual(await sql("select * from availability"),[]);
+  await assert.rejects(modify("react","👍"),/unavailable/);
+  await login(a);
+  assert.equal((await sql("select online from availability"))[0].online,true);
+  await assert.rejects(modify("edit","not mine"),/allowed/);
+  await assert.rejects(modify("delete"),/allowed/);
+  await assert.rejects(send(gid,crypto.randomUUID(),msg.id),/unavailable/);
+  assert.equal((await modify("react","👍"))[0].reactions[a],"👍");
+  await sql("select confirm_delivery($1)",[JSON.stringify([{chat:id,mid:msg.id}])]);
+  await sql("select mark_read($1,$2)",[id,msg.id]);
+  assert.equal((await sql("select seen from chat_receipts where user_id=$1 and chat_id=$2",[a,id]))[0].seen,msg.id);
+  assert.equal((await send(id,crypto.randomUUID(),msg.id))[0].reply_to,msg.id);
+  await login(b);
+  assert.equal((await modify("delete"))[0].body,"Message deleted");
+  await assert.rejects(modify("edit","restore"),/unavailable/);
+  const cid=crypto.randomUUID();
+  await sql("select signal_call($1,$2,'offer',true,'v=0')",[id,cid]);
+  await login(a);
+  await sql("select signal_call($1,$2,'end',true)",[id,cid]);
+  assert.equal((await sql("select outcome from call_history where id=$1",[cid]))[0].outcome,"missed");
+  await login(c);
+  assert.deepEqual(await sql("select * from call_history"),[]);
 });

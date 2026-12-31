@@ -11,9 +11,16 @@ export async function history(chatId, before) {
   return (await query(request)).reverse();
 }
 export function mergeMessages(...groups) {
-  return [...new Map(groups.flat().map((m) => [m.id, m])).values()].sort(
-    (a, b) => a.id - b.id,
-  );
+  return [
+    ...groups
+      .flat()
+      .reduce((map, m) => {
+        if ((map.get(m.id)?.revision ?? 0) <= (m.revision ?? 0))
+          map.set(m.id, m);
+        return map;
+      }, new Map())
+      .values(),
+  ].sort((a, b) => a.id - b.id);
 }
-export const sendText = (chat_id, body) =>
-  query(db.from("messages").insert({ chat_id, body }).select().single());
+export const changeMessage = (target, action, content = null) =>
+  query(db.rpc("change_message", { target, action, content }));

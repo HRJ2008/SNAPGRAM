@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Smile } from "lucide-react";
+import { Smile, X, Check, Paperclip } from "lucide-react";
 import { useApp, IconButton } from "../../ui";
 
 const emoji = [
@@ -20,10 +20,21 @@ const emoji = [
   "✨",
   "🌿",
 ];
-export default function MessageComposer({ send, drafts, id }) {
+export default function MessageComposer({
+  send,
+  drafts,
+  id,
+  context,
+  cancel,
+  signal,
+  attach,
+}) {
   const { t } = useApp();
   const input = useRef(null);
-  const [text, setText] = useState(drafts.get(id) || "");
+  const editing = context?.kind === "edit";
+  const [text, setText] = useState(
+    editing ? context.message.body : drafts.get(id) || "",
+  );
   const [picker, show] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -32,7 +43,10 @@ export default function MessageComposer({ send, drafts, id }) {
   }, []);
   function update(value) {
     setText(value);
-    drafts.set(id, value);
+    if (!editing) {
+      drafts.set(id, value);
+      signal(Boolean(value.trim()));
+    }
     setError(false);
   }
   async function submit(e) {
@@ -41,11 +55,13 @@ export default function MessageComposer({ send, drafts, id }) {
     setBusy(true);
     show(false);
     try {
+      signal(false);
+      if (!editing) drafts.delete(id);
       await send(text.trim());
       setText("");
-      if (drafts.get(id) === text) drafts.delete(id);
       setError(false);
     } catch {
+      if (!editing) drafts.set(id, text);
       setError(true);
     } finally {
       setBusy(false);
@@ -58,11 +74,23 @@ export default function MessageComposer({ send, drafts, id }) {
       onSubmit={submit}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          if (!picker && context) cancel();
           show(false);
           input.current.focus();
         }
       }}
     >
+      {context && (
+        <div className="inline replying">
+          <div className="cell">
+            <strong>
+              {editing ? t("Edit message", "मैसेज बदलें") : t("Reply", "जवाब दें")}
+            </strong>
+            <span>{context.message.body}</span>
+          </div>
+          <IconButton icon={X} label={t("Cancel", "रद्द करें")} onClick={cancel} />
+        </div>
+      )}
       {error && (
         <p role="alert">
           {t(
@@ -72,6 +100,16 @@ export default function MessageComposer({ send, drafts, id }) {
         </p>
       )}
       <div className="compose-row">
+        {attach && !editing && (
+          <IconButton
+            icon={Paperclip}
+            label={t("Attach", "अटैच करें")}
+            onClick={() => {
+              show(false);
+              attach(text);
+            }}
+          />
+        )}
         <IconButton
           icon={Smile}
           label={t("Emoji", "इमोजी")}
@@ -104,6 +142,7 @@ export default function MessageComposer({ send, drafts, id }) {
           placeholder={t("Type a message", "मैसेज लिखें")}
           value={text}
           readOnly={busy}
+          onBlur={() => signal(false)}
           onChange={(e) => update(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)
@@ -112,15 +151,19 @@ export default function MessageComposer({ send, drafts, id }) {
         />
         <button
           className="send"
-          aria-label={t("Send", "भेजें")}
+          aria-label={editing ? t("Save edit", "बदलाव सेव करें") : t("Send", "भेजें")}
           disabled={!text.trim() || busy}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M4.9 4.2 20.6 11a1.1 1.1 0 0 1 0 2L4.9 19.8A1.35 1.35 0 0 1 3 18.55V13.3L12 12 3 10.7V5.45A1.35 1.35 0 0 1 4.9 4.2Z"
-            />
-          </svg>
+          {editing ? (
+            <Check />
+          ) : (
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M4.9 4.2 20.6 11a1.1 1.1 0 0 1 0 2L4.9 19.8A1.35 1.35 0 0 1 3 18.55V13.3L12 12 3 10.7V5.45A1.35 1.35 0 0 1 4.9 4.2Z"
+              />
+            </svg>
+          )}
         </button>
       </div>
     </form>

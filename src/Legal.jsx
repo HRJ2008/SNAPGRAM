@@ -37,6 +37,12 @@ export function PrivacyPolicy() {
           "मैसेज एंड-टू-एंड एन्क्रिप्टेड नहीं हैं। सेवा संचालक सेव की गई सामग्री देख सकते हैं।",
         )}
       </Section>
+      <Section title={t("Shared files and location", "फ़ाइलें और स्थान")}>
+        {t(
+          "When you send a file, voice recording, contact or location, Supabase stores it for the chat. Opening a map shares those coordinates with OpenStreetMap. View-once limits each recipient to one request. Recipients can save copies or screenshots. Expiry hides content before background cleanup removes it.",
+          "भेजी गई फ़ाइलें, आवाज़, संपर्क और स्थान Supabase पर सेव होते हैं। नक्शा खोलने पर स्थान OpenStreetMap से साझा होता है। एक बार देखने की सुविधा हर सदस्य को एक अनुरोध देती है। स्क्रीनशॉट या कॉपी संभव हैं। समय पूरा होने के बाद सामग्री छिप जाती है और बाद में हटाई जाती है।",
+        )}
+      </Section>
       <Section title={t("Voice and Video Calls", "वॉइस और वीडियो कॉल")}>
         {t(
           "Calls use WebRTC, with Supabase processing connection details. Direct connections may reveal your IP address to other participants. Snapgram does not record calls.",
@@ -45,8 +51,8 @@ export function PrivacyPolicy() {
       </Section>
       <Section title={t("Local Preferences", "स्थानीय प्राथमिकताएँ")}>
         {t(
-          "Language and accessibility preferences are stored locally in your browser.",
-          "भाषा और ऐक्सेसिबिलिटी की आपकी प्राथमिकताएँ आपके ब्राउज़र में ही सेव होती हैं।",
+          "Your browser stores preferences and queued messages. A chat export saves a readable file on your device.",
+          "आपकी सेटिंग और भेजे जाने वाले मैसेज ब्राउज़र में सेव होते हैं। एक्सपोर्ट की गई चैट डिवाइस पर फ़ाइल के रूप में रहती है।",
         )}
       </Section>
     </div>

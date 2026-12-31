@@ -2,7 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key>
+	<key>NSCameraUsageDescription</key>
+    <string>Take photos to share and join video calls.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Record voice messages and join calls.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Choose to share your current location in a chat.</string>
+    <key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
         <string>Snapgram</string>

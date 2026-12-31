@@ -1,7 +1,7 @@
 import { db, query } from "../../lib/supabase.js";
 export const pageSize = 40;
 const fields =
-  "chat_id, activity, unread, muted, blocked, hidden, cleared_through, group_name, peer:profiles!peer_id(snapgram_id,display_name,about), last:messages!last_message_id(id,body,created_at,sender_id)";
+  "chat_id, peer_id, archived, wallpaper, pinned_id, content_version, activity, unread, muted, blocked, hidden, cleared_through, group_name, peer:profiles!peer_id(snapgram_id,display_name,about), last:messages!last_message_id(id,body,created_at,sender_id,deleted_at,revision,expires_at)";
 export async function inbox(before, chatId, after) {
   let req = db
     .from("chat_members")
@@ -22,7 +22,10 @@ export function mergeChats(old, changes) {
   for (const c of changes) {
     const current = index.get(c.chat_id);
     if (!current || current.activity < c.activity) index.set(c.chat_id, c);
-    else if (current.activity === c.activity)
+    else if (
+      current.activity === c.activity &&
+      (c.content_version ?? 0) >= (current.content_version ?? 0)
+    )
       index.set(c.chat_id, { ...c, unread: c.unread && current.unread });
   }
   return [...index.values()].sort((a, b) => b.activity - a.activity);

@@ -59,7 +59,7 @@ export function useCalls(userId) {
     let active = null;
     let online = false;
     let disposed = false;
-    // Retain only display metadata for this inbox session, never SDP or streams.
+    // Immediate UI while the database records the call outcome.
     function remember({ call, chat, name, username, video, incoming }) {
       const entry = { call, chat, name, username, video, incoming, at: Date.now() };
       setRecent((items) => [entry, ...items.filter((item) => item.call !== call)].slice(0, 40));
@@ -197,7 +197,13 @@ export function useCalls(userId) {
     }
     const channel = db.channel("calls:" + userId, {config:{private:true}})
       .on("broadcast", {event:"signal"}, receive)
-      .subscribe((status) => {online = status === "SUBSCRIBED";});
+      .subscribe((status) => {
+        online = status === "SUBSCRIBED";
+        if(online && new URL(location.href).searchParams.has("ring")){
+          window.history.replaceState(null,"",location.pathname);
+          query(db.rpc("current_invite")).then(payload=>{if(!active&&payload)receive({payload});}).catch(()=>{});
+        }
+      });
     actions.current = {
       start(chat, video) {
         if (active) return;

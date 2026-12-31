@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowDownLeft,
@@ -8,7 +8,7 @@ import {
   Video,
 } from "lucide-react";
 import { Avatar, IconButton, useApp } from "../../ui";
-import { db } from "../../lib/supabase";
+import { db,query } from "../../lib/supabase";
 
 export default function CallsPane({
   calls,
@@ -18,7 +18,7 @@ export default function CallsPane({
   paging,
   loadMore,
 }) {
-  const { t, settings } = useApp();
+  const { t, settings,user } = useApp();
   const [filter, setFilter] = useState("");
   const term = filter.trim().replace(/^@/, "").toLowerCase();
   const matches = (name, username) =>
@@ -27,7 +27,29 @@ export default function CallsPane({
     ({ peer, group_name, blocked }) =>
       !group_name && !blocked && matches(peer.display_name, peer.snapgram_id),
   );
-  const recent = calls.recent.filter((item) =>
+  const [saved,setSaved]=useState([]);
+  const [moreHistory,setMoreHistory]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [failed,setFailed]=useState(false);
+  async function loadHistory(before) {
+    if(!db)return;
+    setLoading(true);
+    try{
+      let req=db.from("call_history").select("*,from_contact:profiles!caller(display_name,snapgram_id),to_contact:profiles!recipient(display_name,snapgram_id)").order("started_at",{ascending:false}).limit(40);
+      if(before)req=req.lt("started_at",before);
+      const rows=await query(req);
+      setMoreHistory(rows.length===40);
+      const entries=rows.map(row=>{
+        const incoming=user.id===row.recipient;
+        const peer=incoming?row.from_contact:row.to_contact;
+        if(!peer)return null;
+        return {incoming,call:row.id,chat:row.chat_id,name:peer.display_name,username:peer.snapgram_id,video:row.video,at:Date.parse(row.started_at),stamp:row.started_at,outcome:row.outcome};
+      }).filter(Boolean);
+      setSaved(old=>before?[...old,...entries]:entries);setFailed(false);
+    }catch{setFailed(true);}finally{setLoading(false);}
+  }
+  useEffect(()=>{if(!calls.state)loadHistory();},[calls.state?.phase]);
+  const recent = [...new Map([...calls.recent,...saved].map(c=>[c.call,c])).values()].sort((a,b)=>b.at-a.at).filter((item) =>
     matches(item.name, item.username),
   );
   const voice = t("Voice call", "वॉइस कॉल");
@@ -58,8 +80,9 @@ export default function CallsPane({
       <section className="chat-list call-list">
         {recent.length > 0 && (
           <>
-            <h2>{t("Recent calls this session", "इस सत्र की हाल की कॉल")}</h2>
+            <h2>{t("Call history", "कॉल इतिहास")}</h2>
             {recent.map((item) => {
+              const missed=item.outcome==="missed" || (item.outcome==="ringing" && Date.now()-item.at>40000);
               const Direction = item.incoming ? ArrowDownLeft : ArrowUpRight;
               const direction = item.incoming
                 ? t("Incoming", "इनकमिंग")
@@ -75,6 +98,7 @@ export default function CallsPane({
                     <strong>{item.name}</strong>
                     <span>
                       <Direction size={15} aria-label={direction} role="img" />
+                      {missed?<b className="danger">{item.incoming?t("Missed","मिस्ड कॉल"):t("No answer","जवाब नहीं")} · </b>:item.outcome==="decline"?t("Declined · ","अस्वीकृत · "):item.outcome==="busy"?t("Busy · ","व्यस्त · "):""}
                       {new Date(item.at).toLocaleString(settings.lang, {
                         month: "short",
                         day: "numeric",
@@ -93,6 +117,8 @@ export default function CallsPane({
             })}
           </>
         )}
+        {failed&&<button className="link" onClick={()=>loadHistory()}>{t("Retry call history","कॉल इतिहास फिर लोड करें")}</button>}
+        {moreHistory&&<button className="secondary" disabled={loading} onClick={()=>loadHistory(saved.at(-1)?.stamp)}>{t("Older calls","पुरानी कॉल")}</button>}
         <h2>{t("Contacts", "संपर्क")}</h2>
         {!db && (
           <p>{t("Sign in to make calls.", "कॉल करने के लिए साइन इन करें।")}</p>

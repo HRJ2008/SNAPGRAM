@@ -1,6 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
+  Archive,
+  ArchiveRestore,
+  Clock,
+  Timer,
+  Download,
+  Wallpaper,
+  Pin,
   Search,
   UserRound,
   X,
@@ -20,8 +27,13 @@ import { groupContacts, starMessages } from "./actions";
 import MoreActions from "./MoreActions";
 import { useApp, Avatar, IconButton } from "../../ui";
 import { db } from "../../lib/supabase";
-import { sendText } from "../messages/messages";
+import { changeMessage } from "../messages/messages";
+import MessageActions from "../messages/MessageActions";
+import { useSignals } from "../messages/useSignals";
 import { useRealtimeMessages } from "../messages/useRealtimeMessages";
+import { ChatTools, timerLabel } from "../messages/ChatTools.jsx";
+import { sendExtra, pinnedMessage, live } from "../messages/chatTools";
+import { useHistorySearch, useExpiry } from "../messages/useHistorySearch";
 import MessageList from "../messages/MessageList";
 import MessageComposer from "../messages/MessageComposer";
 export default function ChatView({
@@ -32,8 +44,16 @@ export default function ChatView({
   calls,
   cache,
   onChange,
+  preference,
+  onShared,
+  contacts,
+  outbox,
+  latestSent,
+  more,
+  paging,
+  loadMore,
 }) {
-  const { t, open } = useApp();
+  const { t, open, user, settings } = useApp();
   const history = useRealtimeMessages(chat, cache);
   const [members, setMembers] = useState({});
   useEffect(() => {
@@ -47,6 +67,76 @@ export default function ChatView({
         )
         .catch(() => {});
   }, [chat.chat_id]);
+  const signals = useSignals(
+    chat,
+    user.id,
+    t,
+    settings.lang,
+    chat.group_name ? members : null,
+  );
+  const [actionId, setActionId] = useState(null);
+  const [context, setContext] = useState(null);
+  const [tool, setTool] = useState(null);
+  const [lifetime, setLifetime] = useState(0);
+  const [pin, setPin] = useState(null);
+  const [search, setSearch] = useState(null);
+  useExpiry(history.list);
+  const visible = useHistorySearch(chat, search, history);
+  const actionMessage = visible.list.find(
+    (m) => m.id === actionId && !m.deleted_at && live(m),
+  );
+  const pinned =
+    history.list.find((m) => m.id === chat.pinned_id) ??
+    (pin?.id === chat.pinned_id ? pin : null);
+  useEffect(() => {
+    let active = true;
+    if (chat.pinned_id && !history.list.some((m) => m.id === chat.pinned_id))
+      pinnedMessage(chat.pinned_id)
+        .then((row) => {
+          if (active) setPin(row);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [chat.pinned_id, chat.content_version]);
+  useEffect(() => {
+    if (context?.message?.expires_at && !live(context.message))
+      setContext(null);
+  });
+  async function share(extra, file, content) {
+    const m = await sendExtra(
+      chat.chat_id,
+      user.id,
+      extra,
+      file,
+      lifetime,
+      content,
+      context?.message.id,
+    );
+    onShared(m);
+    setContext(null);
+    setSearch(null);
+  }
+  const previousSend = useRef(latestSent);
+  useEffect(() => {
+    if (
+      previousSend.current !== latestSent &&
+      latestSent?.chat_id === chat.chat_id
+    )
+      history.append(latestSent);
+    previousSend.current = latestSent;
+  }, [latestSent]);
+  const pending = outbox.items.filter(
+    (m) =>
+      m.chat_id === chat.chat_id &&
+      !history.list.some((row) => row.client_id === m.client_id),
+  );
+  async function change(message, action, content) {
+    const updated = await changeMessage(message.id, action, content);
+    history.append(updated);
+    return updated;
+  }
   const [checked, setChecked] = useState(null);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,8 +151,8 @@ export default function ChatView({
       if (star) await starMessages(checked);
       else
         await navigator.clipboard.writeText(
-          history.list
-            .filter((m) => checked.includes(m.id))
+          visible.list
+            .filter((m) => checked.includes(m.id) && live(m))
             .map((m) => m.body)
             .join("\n"),
         );
@@ -83,14 +173,21 @@ export default function ChatView({
     const timer = setTimeout(() => setFeedback(""), 2500);
     return () => clearTimeout(timer);
   }, [feedback]);
-  const [search, setSearch] = useState(null);
+  function saveSetting(name, value) {
+    preference(name, value).catch(() =>
+      setFeedback(t("Could not save changes.", "बदलाव सेव नहीं हुए।")),
+    );
+  }
   async function send(body) {
-    if (db) history.append(await sendText(chat.chat_id, body));
+    if (context?.kind === "edit") await change(context.message, "edit", body);
+    else if (db && lifetime) await share({ kind: "text" }, null, body);
+    else if (db) outbox.send(chat.chat_id, body, context?.message.id ?? null);
     else localSend(body);
+    setContext(null);
     setSearch(null);
   }
   return (
-    <section className="chat">
+    <section className="chat" data-wall={chat.wallpaper || "default"}>
       <header className="chat-head">
         <IconButton
           icon={ArrowLeft}
@@ -101,6 +198,11 @@ export default function ChatView({
           <Avatar name={chat.peer.icon || chat.peer.display_name} />
           <span className="cell">
             <strong>{chat.peer.display_name}</strong>
+            {signals.label && (
+              <span className={signals.typing ? "typing" : ""} role="status">
+                {signals.label}
+              </span>
+            )}
             {!db && <span>{t("No delivery", "मैसेज नहीं भेजे जाएँगे")}</span>}
           </span>
         </button>
@@ -140,6 +242,41 @@ export default function ChatView({
                 : t("Mute notifications", "नोटिफ़िकेशन म्यूट करें"),
               () => onChange(chat.muted ? "unmute" : "mute", [chat.chat_id]),
             ],
+            ...(db
+              ? [
+                  [
+                    chat.archived ? ArchiveRestore : Archive,
+                    chat.archived
+                      ? t("Unarchive chat", "आर्काइव से निकालें")
+                      : t("Archive chat", "आर्काइव करें"),
+                    () => saveSetting("archive", !chat.archived),
+                  ],
+                  [
+                    Wallpaper,
+                    t("Chat wallpaper", "चैट वॉलपेपर"),
+                    () => setTool("wallpaper"),
+                  ],
+                  [
+                    Download,
+                    t("Export chat", "चैट एक्सपोर्ट करें"),
+                    () => setTool("export"),
+                  ],
+                  ...(!chat.blocked
+                    ? [
+                        [
+                          Clock,
+                          t("Schedule message", "मैसेज शेड्यूल करें"),
+                          () => setTool("schedule"),
+                        ],
+                        [
+                          Timer,
+                          t("Disappearing messages", "गायब होने वाले मैसेज"),
+                          () => setTool("timer"),
+                        ],
+                      ]
+                    : []),
+                ]
+              : []),
             [X, t("Close chat", "चैट बंद करें"), exit],
             [Flag, t("Report", "रिपोर्ट करें"), () => open("report")],
             chat.group_name
@@ -158,30 +295,116 @@ export default function ChatView({
           ]}
         />
       </header>
+      {pinned && !pinned.deleted_at && (
+        <div className="chat-strip">
+          <Pin size={16} />
+          <span>{pinned.body}</span>
+          <IconButton
+            icon={X}
+            label={t("Unpin", "पिन हटाएँ")}
+            onClick={() => saveSetting("pin", null)}
+          />
+        </div>
+      )}
+      {tool && (
+        <ChatTools
+          {...{
+            tool,
+            chat,
+            contacts,
+            more,
+            loadMore,
+            paging,
+            preference,
+            lifetime,
+            setLifetime,
+            members,
+            share,
+          }}
+          close={() => setTool(null)}
+        />
+      )}
       {search !== null && (
         <input
           className="find"
           autoFocus
           type="search"
+          maxLength={200}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("Search loaded messages", "लोड किए मैसेज खोजें")}
-          aria-label={t("Search loaded messages", "लोड किए मैसेज खोजें")}
+          placeholder={
+            db
+              ? t("Search entire chat", "पूरी चैट खोजें")
+              : t("Search loaded messages", "लोड किए मैसेज खोजें")
+          }
+          aria-label={
+            db
+              ? t("Search entire chat", "पूरी चैट खोजें")
+              : t("Search loaded messages", "लोड किए मैसेज खोजें")
+          }
           onKeyDown={(e) => {
             if (e.key === "Escape") setSearch(null);
           }}
         />
       )}
       <MessageList
-        history={history}
+        history={{
+          ...visible,
+          list: [...visible.list.filter(live), ...pending],
+        }}
+        actions={db ? (m) => setActionId(m.id) : null}
+        outbox={outbox}
+        change={change}
+        signals={signals}
         search={search}
         checked={checked}
         toggle={toggle}
         members={chat.group_name ? members : null}
       />
+      {actionMessage && (
+        <MessageActions
+          pinned={chat.pinned_id === actionMessage.id}
+          pin={() =>
+            preference(
+              "pin",
+              chat.pinned_id === actionMessage.id ? null : actionMessage.id,
+            )
+          }
+          message={actionMessage}
+          blocked={chat.blocked}
+          close={() => setActionId(null)}
+          compose={(kind) => {
+            setContext({ kind, message: actionMessage });
+            setActionId(null);
+          }}
+          change={change}
+          contacts={contacts}
+          more={more}
+          paging={paging}
+          loadMore={loadMore}
+          forward={(target, body) => {
+            outbox.send(target, body, null, true);
+            setFeedback(t("Forward queued", "आगे भेजा जा रहा है"));
+          }}
+        />
+      )}
       {feedback && (
         <div className="toast" role="status">
           {feedback}
+        </div>
+      )}
+      {!!lifetime && (
+        <div className="chat-strip">
+          <Timer size={16} />
+          <span>
+            {t("Disappears after ", "गायब होगा ")}
+            {timerLabel(lifetime, t)}
+          </span>
+          <IconButton
+            icon={X}
+            label={t("Turn off timer", "टाइमर बंद करें")}
+            onClick={() => setLifetime(0)}
+          />
         </div>
       )}
       {checked ? (
@@ -216,7 +439,11 @@ export default function ChatView({
         </button>
       ) : (
         <MessageComposer
-          key={chat.chat_id}
+          key={context?.kind + ":" + context?.message.id}
+          attach={db ? () => setTool("attach") : null}
+          signal={signals.signal}
+          context={context}
+          cancel={() => setContext(null)}
           id={chat.chat_id}
           send={send}
           drafts={drafts}

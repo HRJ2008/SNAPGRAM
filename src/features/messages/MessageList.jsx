@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, Fragment } from "react";
+import { Clock, Check, CheckCheck, Ellipsis, RotateCw, X } from "lucide-react";
+import { SharedMedia } from "./Media";
 import { useApp } from "../../ui";
 export default function MessageList({
   history,
@@ -6,12 +8,17 @@ export default function MessageList({
   checked,
   toggle,
   members,
+  signals,
+  actions,
+  outbox,
+  change,
 }) {
   const { user, t, settings } = useApp();
   const { list, more, earlier, status, retry } = history;
   const view = useRef(null);
   const bottom = useRef(true);
   const previous = useRef(0);
+  const byId = new Map(list.map((m) => [m.id, m]));
   const rows = search
     ? list.filter((m) =>
         m.body.toLowerCase().includes(search.trim().toLowerCase()),
@@ -58,7 +65,7 @@ export default function MessageList({
           {status === "loading"
             ? null
             : search
-              ? t("No matches in loaded messages", "लोड किए मैसेज में कुछ नहीं मिला")
+              ? t("No matching messages", "कोई मैसेज नहीं मिला")
               : status === "ready"
                 ? t("No messages yet. Say hello!", "अभी कोई मैसेज नहीं। नमस्ते कहें!")
                 : ""}
@@ -76,7 +83,30 @@ export default function MessageList({
           const single =
             settings.emoji &&
             /^\p{Extended_Pictographic}\uFE0F?$/u.test(m.body);
-          const Bubble = checked ? "button" : "div";
+          const selectable =
+            checked &&
+            !m.pending &&
+            !m.deleted_at &&
+            !m.expires_at &&
+            !m.attachment?.once;
+          const Bubble = selectable ? "button" : "div";
+          const seen = signals.seen >= m.id;
+          const delivered = signals.delivered >= m.id;
+          const Icon = m.pending
+            ? Clock
+            : seen || delivered
+              ? CheckCheck
+              : Check;
+          const state = m.failed
+            ? t("Failed", "विफल")
+            : m.pending
+              ? t("Sending", "भेज रहे हैं")
+              : seen
+                ? t("Seen", "देखा गया")
+                : delivered
+                  ? t("Delivered", "पहुँचा")
+                  : t("Sent", "भेजा गया");
+          const reactions = [...new Set(Object.values(m.reactions || {}))];
           return (
             <Fragment key={m.id}>
               {(!i ||
@@ -91,9 +121,29 @@ export default function MessageList({
               )}
               <Bubble
                 className={"bubble" + (mine ? " mine" : "")}
-                aria-pressed={checked ? checked.includes(m.id) : undefined}
-                onClick={checked ? () => toggle(m.id) : undefined}
+                aria-pressed={selectable ? checked.includes(m.id) : undefined}
+                onClick={selectable ? () => toggle(m.id) : undefined}
               >
+                {!checked && actions && !m.pending && !m.deleted_at && (
+                  <button
+                    className="message-more"
+                    aria-label={t("Message actions", "मैसेज के विकल्प")}
+                    onClick={() => actions(m)}
+                  >
+                    <Ellipsis size={17} />
+                  </button>
+                )}
+                {m.forwarded && (
+                  <small className="forwarded">
+                    {t("Forwarded", "आगे भेजा गया")}
+                  </small>
+                )}
+                {m.reply_to && (
+                  <span className="quote">
+                    {byId.get(m.reply_to)?.body ??
+                      t("Earlier message", "पुराना मैसेज")}
+                  </span>
+                )}
                 {members && !mine && (
                   <strong className="author">
                     {members[m.sender_id] || t("Member", "सदस्य")}
@@ -101,14 +151,81 @@ export default function MessageList({
                 )}
                 {mine && <span className="sr">{t("You", "आप")}</span>}
                 <span dir="auto" className={single ? "single" : ""}>
-                  {m.body}
+                  {m.attachment && !m.deleted_at && !checked ? (
+                    <SharedMedia message={m} mine={mine} />
+                  ) : m.deleted_at ? (
+                    <i>{t("Message deleted", "मैसेज हटा दिया गया")}</i>
+                  ) : (
+                    m.body
+                  )}
                 </span>
                 <time dateTime={m.created_at}>
+                  {m.expires_at && (
+                    <span title={new Date(m.expires_at).toLocaleString()}>
+                      ◷ {t("Disappearing", "गायब होगा")} ·{" "}
+                    </span>
+                  )}
+                  {m.edited_at && !m.deleted_at
+                    ? t("Edited · ", "बदला गया · ")
+                    : ""}
                   {d.toLocaleTimeString(settings.lang, {
                     hour: "numeric",
                     minute: "2-digit",
                   })}
+                  {mine && actions && (
+                    <Icon
+                      size={16}
+                      className={seen ? "ticks seen" : "ticks"}
+                      role="img"
+                      aria-label={state}
+                    >
+                      <title>{state}</title>
+                    </Icon>
+                  )}
                 </time>
+                {m.pending && !checked && (
+                  <span className="pending-tools">
+                    {m.failed && (
+                      <button
+                        aria-label={t("Retry", "फिर कोशिश करें")}
+                        onClick={() => outbox.retry(m.id)}
+                      >
+                        <RotateCw size={15} />
+                        {t("Retry", "फिर कोशिश करें")}
+                      </button>
+                    )}
+                    {(m.failed || !navigator.onLine) && (
+                      <button
+                        aria-label={t(
+                          "Discard pending message",
+                          "लंबित मैसेज हटाएँ",
+                        )}
+                        onClick={() => outbox.discard(m.id)}
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
+                  </span>
+                )}
+                {!!reactions.length && !checked && (
+                  <span className="reaction-counts">
+                    {reactions.map((emoji) => (
+                      <button
+                        key={emoji}
+                        aria-pressed={m.reactions[user.id] === emoji}
+                        onClick={() =>
+                          change(m, "react", emoji).catch(() => actions(m))
+                        }
+                      >
+                        {emoji}{" "}
+                        {
+                          Object.values(m.reactions).filter((e) => e === emoji)
+                            .length
+                        }
+                      </button>
+                    ))}
+                  </span>
+                )}
               </Bubble>
             </Fragment>
           );

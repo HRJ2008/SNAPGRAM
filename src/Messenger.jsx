@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { db } from "./lib/supabase";
+import { db, query } from "./lib/supabase";
 import {
   updateProfile,
   startChat,
@@ -22,6 +22,8 @@ import CallDialog from "./features/calls/CallDialog";
 import { recentPages } from "./features/messages/recent";
 import ConversationPanels from "./features/chats/ConversationPanels";
 import { manage } from "./features/chats/actions";
+import { useOutbox } from "./features/messages/useOutbox";
+import { useAvailability, useDelivered } from "./features/messages/useSignals";
 import Panels from "./Panels";
 
 export default function Messenger({ stack, initialProfile, initial }) {
@@ -43,6 +45,22 @@ export default function Messenger({ stack, initialProfile, initial }) {
       : read("demo", samples(t)),
   );
   const { profile, chats } = data;
+  useAvailability(user.id);
+  useDelivered(chats, user.id);
+  const [latestSent, setLatestSent] = useState(null);
+  function onShared(m) {
+    setLatestSent(m);
+    cache.remove(m.chat_id);
+    setData((old) => ({
+      ...old,
+      chats: old.chats.map((c) =>
+        c.chat_id === m.chat_id && (!c.last || c.last.id < m.id)
+          ? { ...c, last: m }
+          : c,
+      ),
+    }));
+  }
+  const outbox = useOutbox(user.id, onShared);
   const byId = useRef(new Map());
   useEffect(() => {
     byId.current = new Map(chats.map((c) => [c.chat_id, c]));
@@ -98,12 +116,28 @@ export default function Messenger({ stack, initialProfile, initial }) {
     const pending = new Map();
     async function load(after) {
       try {
-        const rows = await inbox(null, null, after);
+        let rows = await inbox(null, null, after);
         if (!active) return;
-        merge(rows);
+        const boundary = after ?? byId.current.values().next().value?.activity;
+        const pages = [...rows];
+        while (
+          boundary > 0 &&
+          rows.length === pageSize &&
+          rows.at(-1).activity > boundary
+        ) {
+          rows = await inbox(rows.at(-1).activity, null, boundary);
+          if (!active) return;
+          pages.push(...rows);
+        }
+        for (const row of pages)
+          if (
+            byId.current.get(row.chat_id)?.content_version !==
+            row.content_version
+          )
+            cache.remove(row.chat_id);
+        merge(pages);
         setLoaded(true);
-        if (after == null || rows.length === pageSize)
-          setMore(rows.length === pageSize);
+        if (!byId.current.size) setMore(pages.length >= pageSize);
         if (ready) setError(false);
       } catch {
         if (active) setError(true);
@@ -129,12 +163,18 @@ export default function Messenger({ stack, initialProfile, initial }) {
           }
           // Read receipts, mute and block events already contain all modified fields.
           const known = byId.current.get(row.chat_id);
+          if (known && known.content_version !== row.content_version)
+            cache.remove(row.chat_id);
           if (
             known &&
+            known.content_version === row.content_version &&
             row.activity === known.activity &&
             (known.last?.id ?? null) === row.last_message_id
           ) {
             if (
+              known.archived !== row.archived ||
+              known.wallpaper !== row.wallpaper ||
+              known.pinned_id !== row.pinned_id ||
               known.unread !== row.unread ||
               known.muted !== row.muted ||
               known.blocked !== row.blocked
@@ -142,6 +182,9 @@ export default function Messenger({ stack, initialProfile, initial }) {
               merge([
                 {
                   ...known,
+                  archived: row.archived,
+                  wallpaper: row.wallpaper,
+                  pinned_id: row.pinned_id,
                   unread: row.unread,
                   muted: row.muted,
                   blocked: row.blocked,
@@ -241,6 +284,29 @@ export default function Messenger({ stack, initialProfile, initial }) {
     } else local({ profile: changes, chats });
     close();
   }
+  async function preference(setting, choice) {
+    const id = chat.chat_id;
+    await query(
+      db.rpc("chat_preference", {
+        target: id,
+        setting,
+        choice: choice == null ? null : String(choice),
+      }),
+    );
+    const patch =
+      setting === "archive"
+        ? { archived: choice }
+        : setting === "pin"
+          ? { pinned_id: choice }
+          : { wallpaper: choice };
+    setData((old) => ({
+      ...old,
+      chats: old.chats.map((row) =>
+        row.chat_id === id ? { ...row, ...patch } : row,
+      ),
+    }));
+    if (setting === "archive") select(null);
+  }
   async function applyAction(action, ids = []) {
     const targets = new Set(ids);
     const remove = action === "delete" || action === "leave";
@@ -263,6 +329,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
         setData((old) => ({ ...old, chats: updateRows(old.chats) }));
       } else local({ ...data, chats: updateRows(chats) });
       if (remove) {
+        outbox.forget(targets);
         for (const id of ids) {
           cache.remove(id);
           drafts.current.delete(id);
@@ -311,6 +378,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
             cache,
             calls,
             onChange: applyAction,
+            pending: outbox.items,
             chats,
             select,
             selected,
@@ -353,6 +421,14 @@ export default function Messenger({ stack, initialProfile, initial }) {
         <ChatView
           key={chat.chat_id + ":" + (chat.cleared_through ?? 0)}
           cache={cache}
+          preference={preference}
+          onShared={onShared}
+          contacts={chats}
+          outbox={outbox}
+          latestSent={latestSent}
+          more={more}
+          paging={paging}
+          loadMore={loadMore}
           onChange={applyAction}
           chat={chat}
           calls={calls}

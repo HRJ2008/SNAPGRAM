@@ -12,7 +12,12 @@ export function useRealtimeMessages(chat, cache) {
   const [revision, setRevision] = useState(0);
   const id = chat.chat_id;
   const append = useCallback(
-    (m) => setList((old) => mergeMessages(old, [m])),
+    (m) =>
+      setList((old) =>
+        old.length && m.id < old[0].id && m.revision > 0
+          ? old
+          : mergeMessages(old, [m]),
+      ),
     [],
   );
   // Mark only the message actually loaded. A newer arrival cannot be cleared by a stale request.
@@ -64,13 +69,13 @@ export function useRealtimeMessages(chat, cache) {
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "messages",
           filter: "chat_id=eq." + id,
         },
         ({ new: m }) => {
-          if (active) append(m);
+          if (active && m?.id && m.id > (chat.cleared_through ?? 0)) append(m);
         },
       )
       .subscribe((state) => {
