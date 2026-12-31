@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import { Users } from "lucide-react";
 export const Context = createContext(null);
 export const useApp = () => useContext(Context);
 export function Brand() {
@@ -25,7 +26,7 @@ export function IconButton({ icon: Icon, label, ...props }) {
 export function Avatar({ name }) {
   return (
     <span aria-hidden className={"avatar color" + (name.codePointAt(0) % 5)}>
-      {Array.from(name)[0]?.toUpperCase()}
+      {name === "👥" ? <Users size={22} /> : Array.from(name)[0]?.toUpperCase()}
     </span>
   );
 }

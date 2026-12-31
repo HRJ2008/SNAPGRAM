@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Smile, X, Check, Paperclip } from "lucide-react";
+import { Smile, X, Check, Paperclip, Mic } from "lucide-react";
+import { useAndroidBack } from "../../lib/androidBack";
 import { useApp, IconButton } from "../../ui";
 
 const emoji = [
@@ -28,6 +29,7 @@ export default function MessageComposer({
   cancel,
   signal,
   attach,
+  record,
 }) {
   const { t } = useApp();
   const input = useRef(null);
@@ -36,6 +38,7 @@ export default function MessageComposer({
     editing ? context.message.body : drafts.get(id) || "",
   );
   const [picker, show] = useState(false);
+  useAndroidBack(picker, () => show(false), 3);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -102,6 +105,7 @@ export default function MessageComposer({
       <div className="compose-row">
         {attach && !editing && (
           <IconButton
+            className="icon attach"
             icon={Paperclip}
             label={t("Attach", "अटैच करें")}
             onClick={() => {
@@ -139,7 +143,7 @@ export default function MessageComposer({
           maxLength={4000}
           ref={input}
           aria-label={t("Message", "मैसेज")}
-          placeholder={t("Type a message", "मैसेज लिखें")}
+          placeholder={t("Message", "मैसेज")}
           value={text}
           readOnly={busy}
           onBlur={() => signal(false)}
@@ -149,8 +153,21 @@ export default function MessageComposer({
               submit(e);
           }}
         />
+        {record && !editing && !text.trim() && (
+          <IconButton
+            className="icon voice-shortcut"
+            label={t("Voice message", "वॉइस मैसेज")}
+            onClick={() => {
+              show(false);
+              record();
+            }}
+            icon={Mic}
+          />
+        )}
         <button
+          type="submit"
           className="send"
+          onMouseDown={(event) => event.preventDefault()}
           aria-label={editing ? t("Save edit", "बदलाव सेव करें") : t("Send", "भेजें")}
           disabled={!text.trim() || busy}
         >

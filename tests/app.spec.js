@@ -95,7 +95,7 @@ test("keyboard, accessibility settings, language and persistence", async ({
   await checkLayout(page);
   await openChatFixture(page);
   await expect(page.locator(".chat-list")).toBeVisible();
-  await expect(page.locator(".rail-head .brand")).toHaveText("Snapgram");
+  await expect(page.locator(".tools .brand")).toHaveText("Snapgram");
   await checkLayout(page);
 });
 
@@ -273,7 +273,7 @@ test("settings replace the conversation and preserve the draft", async ({ page }
   await expect(chat).toBeVisible();
   await expect(menu).toBeVisible();
   const bounds = await chat.boundingBox();
-  await button(menu, "Appearance").click();
+  await button(menu, "Appearance Night").click();
   await expect(detail).toHaveAccessibleName("Appearance");
   await expect(chat).toBeHidden();
   expect(await detail.boundingBox()).toEqual(bounds);
@@ -321,7 +321,7 @@ test("bottom controls, chat menus and saved appearance", async ({ page }) => {
     page.viewportSize().height - 100,
   );
   await button(page, "Settings").click();
-  await button(page, "Appearance").click();
+  await button(page, "Appearance Night").click();
   await button(page, "Light mode").click();
   await button(page, "Close").click();
   await page.reload();
@@ -331,7 +331,7 @@ test("bottom controls, chat menus and saved appearance", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(button(page, "Contact info")).toHaveCount(0);
   await button(page, "Settings").click();
-  await button(page, "Appearance").click();
+  await button(page, "Appearance Light").click();
   await expect(button(page, "Light mode")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -356,6 +356,64 @@ test("small screen, separate panes and per-chat drafts", async ({ page }) => {
   await button(page, "Send").click();
   await checkLayout(page);
 });
+test("Android Back unwinds mobile tabs, dialogs, menus and the composer in order", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.addInitScript(() => {
+    window.androidBridge = {};
+    window.Capacitor = {
+      PluginHeaders: [
+        {
+          name: "App",
+          methods: [
+            { name: "addListener", rtype: "callback" },
+            { name: "minimizeApp", rtype: "promise" },
+          ],
+        },
+      ],
+      nativeCallback(name, method, options, callback) {
+        if (options.eventName === "backButton") window.pressBack = callback;
+        return "1";
+      },
+      async nativePromise(name, method) {
+        if (method === "minimizeApp") window.minimized = true;
+      },
+    };
+  });
+  await openChatFixture(page);
+  const back = () =>
+    page.evaluate(() => window.pressBack({ canGoBack: false }));
+  await expect(button(page, "Chats")).toHaveAttribute("aria-current", "page");
+  await button(page, "Calls").click();
+  await expect(page.getByLabel("Search calls")).toBeVisible();
+  await back();
+  await button(page, "Settings").click();
+  await button(page, "Appearance Night").click();
+  await back();
+  await expect(button(page, "Close settings")).toBeVisible();
+  await back();
+  await button(page, "New chat").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await back();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator(".entry").first().click();
+  await button(page, "Chat options").click();
+  await back();
+  await expect(page.locator(".action-list")).toHaveCount(0);
+  await button(page, "Emoji").click();
+  await back();
+  await expect(page.locator(".picker")).toHaveCount(0);
+  await page.locator(".composer textarea").fill("keep me");
+  await page.setViewportSize({ width: 320, height: 350 });
+  await expect(button(page, "Send")).toBeInViewport({ ratio: 1 });
+  await checkLayout(page);
+  await back();
+  await expect(page.locator(".chat-list")).toBeVisible();
+  await back();
+  await expect.poll(() => page.evaluate(() => window.minimized)).toBe(true);
+});
+
 test("both sign-in methods require a provider and ignore old local sessions", async ({
   page,
 }) => {
@@ -599,6 +657,44 @@ test("IndexedDB restores a retried message with the same nonce after a reload", 
     .toBe(0);
 });
 
+test("remote sign-out clears pending items for this account", async ({
+  page,
+}) => {
+  await openOtpForm(page);
+  await page.route("**/rest/v1/rpc/my_sessions", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/auth/v1/logout**", (r) =>
+    r.fulfill({ status: 204, body: "" }),
+  );
+  await page.locator(".otp-boxes input").first().fill("012345");
+  await button(page, "Verify OTP").click();
+  await expect(page.locator(".messenger")).toBeVisible();
+  await page.evaluate(async () => {
+    const { deviceDB } = await import("/src/features/messages/deviceStore.js");
+    await (
+      await deviceDB()
+    ).add("outbox", {
+      sender_id: "test-user",
+      client_id: "pending",
+      chat_id: "first",
+      created_at: new Date().toISOString(),
+      next: Date.now() + 60000,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator(".welcome")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { records } =
+          await import("/src/features/messages/deviceStore.js");
+        return (await records("test-user")).length;
+      }),
+    )
+    .toBe(0);
+});
+
 test("responsive virtual history keeps pagination and refreshed revisions", async ({
   page,
 }) => {
@@ -802,6 +898,9 @@ test("chat tools share media, manage history and schedule on a small screen", as
   });
   await page.locator(".otp-boxes input").first().fill("012345");
   await button(page, "Verify OTP").click();
+  await button(page, "Groups").click();
+  await expect(page.getByText("No groups on this page")).toBeVisible();
+  await button(page, "All").click();
   await page.locator(".entry").first().click();
   const option = async (name) => {
     await button(page, "Chat options").click();
@@ -814,6 +913,13 @@ test("chat tools share media, manage history and schedule on a small screen", as
       .getByRole("button", { name, exact: true })
       .click();
   };
+  await button(page, "Voice message").click();
+  await expect(button(page, "Record voice")).toBeVisible();
+  await button(page, "Close").click();
+  await page.locator(".composer textarea").fill("A draft");
+  await expect(button(page, "Send")).toBeVisible();
+  await expect(button(page, "Voice message")).toHaveCount(0);
+  await page.locator(".composer textarea").fill("");
   await button(page, "Message actions").click();
   await button(page, "Pin for me").click();
   await expect(page.locator(".chat-strip")).toContainText("Latest");

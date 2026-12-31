@@ -14,6 +14,7 @@ import { useSession } from "./features/auth/AuthProvider";
 import AuthForm from "./features/auth/AuthForm";
 import { initializeNativeAuth } from "./features/auth/nativeAuth";
 import { isAndroid } from "./lib/platform";
+import { listenForBack, useAndroidBack } from "./lib/androidBack";
 import { LockGate, forgetLock } from "./features/auth/AppLock";
 import ProfileSetup from "./features/contacts/ProfileSetup";
 import { clearOutbox } from "./features/messages/useOutbox";
@@ -65,6 +66,9 @@ export default function App() {
     setStack((s) => (s.at(-1) === "settings" ? [name] : [...s, name]));
   const back = () => setStack((s) => s.slice(0, -1));
   const close = () => setStack([]);
+  useEffect(listenForBack, []);
+  useAndroidBack(stack.length > 0, back, 5);
+  useAndroidBack(!user && auth, () => setAuth(false));
   const persist = (key, value) => {
     if (!save(key, value))
       setError(

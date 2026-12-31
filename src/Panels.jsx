@@ -70,7 +70,6 @@ export function SettingsMenu({ profile, current }) {
     return (
       <button
         className="setting-item"
-        aria-label={titles[name]}
         aria-current={current === name ? "page" : undefined}
         onClick={() => showSetting(name)}
       >

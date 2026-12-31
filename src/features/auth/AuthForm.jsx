@@ -5,6 +5,7 @@ import { signInWithGoogle, requestEmailCode, verifyEmailCode } from "./auth";
 import { useApp } from "../../ui";
 import { db, googleEnabled } from "../../lib/supabase";
 import { isAndroid } from "../../lib/platform";
+import { useAndroidBack } from "../../lib/androidBack";
 
 export default function AuthForm() {
   const { t } = useApp();
@@ -13,6 +14,10 @@ export default function AuthForm() {
   const [email, setEmail] = useState("");
 
   const [verifying, setVerifying] = useState(false);
+  useAndroidBack(verifying, () => {
+    setVerifying(false);
+    setNotice("");
+  }, 1);
   const [digits, setDigits] = useState(Array(6).fill(""));
   const [cooldown, setCooldown] = useState(0);
   const resendAt = useRef(0);

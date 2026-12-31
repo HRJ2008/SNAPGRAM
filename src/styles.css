@@ -1253,25 +1253,6 @@ button.bubble {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1fr) auto;
   }
-  .messenger .rail-head {
-    grid-row: 2;
-    display: flex;
-    flex-direction: row;
-    min-height: 64px;
-    padding: 8px 14px max(8px, env(safe-area-inset-bottom));
-    border-right: 0;
-    border-top: 1px solid var(--line);
-    gap: 8px;
-  }
-  .messenger .rail-head .brand {
-    flex-direction: row;
-    margin: 0 auto 0 0;
-    font-size: 1rem;
-    gap: 8px;
-  }
-  .messenger .rail-head .brand img {
-    width: 36px;
-  }
   .messenger > aside > .alert {
     bottom: 150px;
     left: 12px;
@@ -1338,11 +1319,6 @@ button.bubble {
     border-radius: 14px;
   }
 }
-@media (max-width: 440px) {
-  .chat-head:has(> button:nth-of-type(5)) .person .avatar {
-    display: none;
-  }
-}
 @media (max-width: 375px) {
   .mast .icon + .brand img {
     display: none;
@@ -1357,9 +1333,6 @@ button.bubble {
   .entry {
     gap: 8px;
     padding: 12px 6px;
-  }
-  .person .avatar {
-    display: none;
   }
 }
 @media (max-width: 319px) {

@@ -1,12 +1,20 @@
 import { useState, useEffect } from "react";
 import { db } from "../../lib/supabase";
+import { clearOutbox } from "../messages/useOutbox";
+import { forgetLock } from "./AppLock";
 export function useSession() {
   const [user, setUser] = useState(db ? undefined : null);
   useEffect(() => {
     if (!db) return;
-    const { data } = db.auth.onAuthStateChange((_, session) =>
-      setUser(session?.user ?? null),
-    );
+    let previous;
+    const { data } = db.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" && previous) {
+        void clearOutbox(previous);
+        forgetLock(previous);
+      }
+      previous = session?.user?.id;
+      setUser(session?.user ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
@@ -22,7 +30,13 @@ export function useSession() {
           Array.isArray(data) &&
           !data.some((s) => s.current_device)
         ) {
-          await db.auth.signOut({ scope: "local" });
+          const { error: signOutError } = await db.auth.signOut({
+            scope: "local",
+          });
+          if (signOutError) {
+            await clearOutbox(user.id);
+            forgetLock(user.id);
+          }
           if (active) setUser(null);
         }
       } catch {}

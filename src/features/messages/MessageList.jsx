@@ -36,6 +36,15 @@ export default function MessageList({
     overscan: 10,
   });
   const slice = virtual ? windowed.getVirtualItems() : null;
+  // Keep the newest message in sight when the keyboard or composer changes height.
+  useLayoutEffect(() => {
+    const el = view.current;
+    const observer = new ResizeObserver(() => {
+      if (bottom.current && !previous.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   useLayoutEffect(() => {
     const el = view.current;
     if (previous.current) {
@@ -115,6 +124,7 @@ export default function MessageList({
             !m.expires_at &&
             !m.attachment?.once;
           const Bubble = selectable ? "button" : "div";
+          const canOpen = !checked && actions && !m.pending && !m.deleted_at;
           const seen = signals.seen >= m.id;
           const delivered = signals.delivered >= m.id;
           const Icon = m.pending
@@ -151,10 +161,19 @@ export default function MessageList({
               )}
               <Bubble
                 className={"bubble" + (mine ? " mine" : "")}
+                onContextMenu={
+                  canOpen
+                    ? (event) => {
+                        if (!matchMedia("(pointer: coarse)").matches) return;
+                        event.preventDefault();
+                        actions(m);
+                      }
+                    : undefined
+                }
                 aria-pressed={selectable ? checked.includes(m.id) : undefined}
                 onClick={selectable ? () => toggle(m.id) : undefined}
               >
-                {!checked && actions && !m.pending && !m.deleted_at && (
+                {canOpen && (
                   <button
                     className="message-more"
                     aria-label={t("Message actions", "मैसेज के विकल्प")}

@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { EllipsisVertical } from "lucide-react";
 import { IconButton } from "../../ui";
+import { useAndroidBack } from "../../lib/androidBack";
 
 export default function MoreActions({ label, items }) {
   const [expanded, setExpanded] = useState(false);
   const root = useRef(null);
   const id = useId();
+  useAndroidBack(expanded, close, 4);
   useEffect(() => {
     if (!expanded) return;
     function dismiss(event) {

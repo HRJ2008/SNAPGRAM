@@ -26,6 +26,7 @@ import { useOutbox } from "./features/messages/useOutbox";
 import { useAvailability, useDelivered } from "./features/messages/useSignals";
 import Panels from "./Panels";
 import "./settings.css";
+import "./mobile.css";
 
 export default function Messenger({ stack, initialProfile, initial }) {
   const { user, t, close, open, settings } = useApp();
@@ -408,6 +409,7 @@ export default function Messenger({ stack, initialProfile, initial }) {
     >
       <aside>
         <ChatList
+          compact={compact}
           settingsPage={inSettings ? stack[1] || "settings" : null}
           {...{
             profile,

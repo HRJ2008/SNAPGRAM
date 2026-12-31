@@ -15,7 +15,11 @@ import {
   BellOff,
   CheckCircle2,
   Circle,
+  MessageCircle,
+  MessageSquarePlus,
+  MessagesSquare,
 } from "lucide-react";
+import { useAndroidBack } from "../../lib/androidBack";
 import { useApp, Brand, IconButton, Avatar } from "../../ui";
 import { useExpiry } from "../messages/useHistorySearch";
 import { live } from "../messages/chatTools";
@@ -27,6 +31,7 @@ import { SettingsMenu } from "../../Panels";
 import CallsPane from "../calls/CallsPane";
 
 export default function ChatList({
+  compact,
   settingsPage,
   profile,
   pending,
@@ -44,8 +49,8 @@ export default function ChatList({
 }) {
   const { open, t, settings, leave, close, showSetting } = useApp();
   const [filter, setFilter] = useState("");
-  const [archived, setArchived] = useState(false);
-  const [unread, setUnread] = useState(false);
+  const [category, setCategory] = useState("all");
+  const archived = category === "archived";
   const [checked, setChecked] = useState(null);
   function toggle(id) {
     setChecked((prev) =>
@@ -60,13 +65,25 @@ export default function ChatList({
     if (await onChange(action, checked)) setChecked(null);
   }
   const [showCalls, setShowCalls] = useState(false);
+  useAndroidBack(
+    !selected &&
+      !settingsPage &&
+      (showCalls || checked || filter || category !== "all"),
+    () => {
+      if (showCalls) setShowCalls(false);
+      else if (checked) setChecked(null);
+      else if (filter) setFilter("");
+      else setCategory("all");
+    },
+  );
   useEffect(() => {
+    const row = chats.find((c) => c.chat_id === selected);
+    if (!row) return;
     setShowCalls(false);
-    if (selected)
-      setArchived(!!chats.find((c) => c.chat_id === selected)?.archived);
-    if (selected && !chats.find((c) => c.chat_id === selected)?.last) {
+    if (row.archived) setCategory("archived");
+    else if (archived || !row.last) setCategory("all");
+    if (!row.last) {
       setFilter("");
-      setUnread(false);
     }
   }, [selected]);
   useExpiry(chats.flatMap((c) => (c.last ? [c.last] : [])));
@@ -76,7 +93,8 @@ export default function ChatList({
   const results = chats.filter(
     (c) =>
       !!c.archived === archived &&
-      (!unread || c.unread) &&
+      (category !== "unread" || c.unread) &&
+      (category !== "groups" || c.group_name) &&
       ([c.peer.display_name, c.last && live(c.last) ? c.last.body : ""].some(
         (v) => v?.toLowerCase().includes(term),
       ) ||
@@ -86,7 +104,71 @@ export default function ChatList({
     db &&
     validUsername(username) &&
     !results.some((c) => c.peer.snapgram_id?.toLowerCase() === normalized);
-  const rail = (
+  const profileButton = profile && (
+    <button
+      className="me"
+      title={t("Profile", "प्रोफ़ाइल")}
+      aria-label={t("Profile", "प्रोफ़ाइल")}
+      aria-pressed={settingsPage === "profile"}
+      onClick={() => {
+        setShowCalls(false);
+        showSetting("profile");
+      }}
+    >
+      <Avatar name={profile.display_name} />
+    </button>
+  );
+  const rail = compact ? (
+    <nav
+      className="mobile-tabs"
+      aria-label={t("Main navigation", "मुख्य नेविगेशन")}
+    >
+      {[
+        [
+          MessageCircle,
+          t("Chats", "चैट"),
+          !settingsPage && !showCalls,
+          () => {
+            close();
+            setShowCalls(false);
+          },
+        ],
+        [
+          Phone,
+          t("Calls", "कॉल"),
+          !settingsPage && showCalls,
+          () => {
+            close();
+            setShowCalls(true);
+          },
+        ],
+        [
+          Settings,
+          t("Settings", "सेटिंग्स"),
+          !!settingsPage,
+          () => {
+            setShowCalls(false);
+            showSetting();
+          },
+        ],
+      ].map(([Icon, label, active, go]) => (
+        <button
+          key={label}
+          aria-current={active ? "page" : undefined}
+          onClick={() => {
+            setChecked(null);
+            select(null);
+            go();
+          }}
+        >
+          <span>
+            <Icon size={23} />
+          </span>
+          {label}
+        </button>
+      ))}
+    </nav>
+  ) : (
     <div className="rail-head">
       <Brand />
       <IconButton
@@ -108,20 +190,7 @@ export default function ChatList({
           else showSetting();
         }}
       />
-      {profile && (
-        <button
-          className="me"
-          title={t("Profile", "प्रोफ़ाइल")}
-          aria-label={t("Profile", "प्रोफ़ाइल")}
-          aria-pressed={settingsPage === "profile"}
-          onClick={() => {
-            setShowCalls(false);
-            showSetting("profile");
-          }}
-        >
-          <Avatar name={profile.display_name} />
-        </button>
-      )}
+      {profileButton}
     </div>
   );
   if (settingsPage) {
@@ -149,7 +218,15 @@ export default function ChatList({
           <>
             <div className="tools">
               <div className="title">
-                <h1>{t("Chats", "चैट")}</h1>
+                {compact ? (
+                  <>
+                    <Brand />
+                    <h1 className="sr">{t("Chats", "चैट")}</h1>
+                    {profileButton}
+                  </>
+                ) : (
+                  <h1>{t("Chats", "चैट")}</h1>
+                )}
                 <MoreActions
                   label={t("Chats menu", "चैट मेन्यू")}
                   items={[
@@ -207,29 +284,24 @@ export default function ChatList({
                 </div>
               ) : (
                 <div className="filters">
-                  {[false, true].map((v) => (
+                  {[
+                    ["all", t("All", "सभी")],
+                    ["unread", t("Unread", "बिना पढ़े")],
+                    ...(db
+                      ? [
+                          ["groups", t("Groups", "ग्रुप")],
+                          ["archived", t("Archived", "आर्काइव")],
+                        ]
+                      : []),
+                  ].map(([key, label]) => (
                     <button
-                      key={String(v)}
-                      aria-pressed={!archived && v === unread}
-                      onClick={() => {
-                        setArchived(false);
-                        setUnread(v);
-                      }}
+                      key={key}
+                      aria-pressed={category === key}
+                      onClick={() => setCategory(key)}
                     >
-                      {v ? t("Unread", "बिना पढ़े") : t("All", "सभी")}
+                      {label}
                     </button>
                   ))}
-                  {db && (
-                    <button
-                      aria-pressed={archived}
-                      onClick={() => {
-                        setArchived(true);
-                        setUnread(false);
-                      }}
-                    >
-                      {t("Archived", "आर्काइव")}
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -242,7 +314,7 @@ export default function ChatList({
                   create={async (id) => {
                     await create(id);
                     setFilter("");
-                    setUnread(false);
+                    setCategory("all");
                   }}
                 />
               )}
@@ -313,7 +385,10 @@ export default function ChatList({
                 );
               })}
               {!lookup && !results.length && (
-                <p className="empty">
+                <div className="empty">
+                  {compact && loaded && !term && category === "all" && (
+                    <MessagesSquare size={44} aria-hidden />
+                  )}
                   {!loaded
                     ? null
                     : term
@@ -326,13 +401,18 @@ export default function ChatList({
                             "No archived chats on this page",
                             "इस पेज पर आर्काइव चैट नहीं हैं",
                           )
-                        : unread
-                          ? t("All caught up", "सभी पढ़े गए")
-                          : t(
-                              "No chats yet. Start a new chat.",
-                              "अभी कोई चैट नहीं। नई चैट शुरू करें।",
-                            )}
-                </p>
+                        : category === "groups"
+                          ? t(
+                              "No groups on this page",
+                              "इस पेज पर कोई ग्रुप नहीं है",
+                            )
+                          : category === "unread"
+                            ? t("All caught up", "सभी पढ़े गए")
+                            : t(
+                                "No chats yet. Start a new chat.",
+                                "अभी कोई चैट नहीं। नई चैट शुरू करें।",
+                              )}
+                </div>
               )}
               {more && (
                 <button
@@ -346,20 +426,22 @@ export default function ChatList({
             </nav>
           </>
         )}
-        <div className="list-bottom">
-          {!db && (
-            <div className="demo">
-              <Monitor size={17} />
-              {t("Only on this device", "सिर्फ़ इस डिवाइस पर")}
-            </div>
-          )}
-          <IconButton
-            className="icon new-chat"
-            label={t("New chat", "नई चैट")}
-            icon={SquarePen}
-            onClick={() => open("create")}
-          />
-        </div>
+        {(!compact || (!showCalls && !checked)) && (
+          <div className="list-bottom">
+            {!db && (
+              <div className="demo">
+                <Monitor size={17} />
+                {t("Only on this device", "सिर्फ़ इस डिवाइस पर")}
+              </div>
+            )}
+            <IconButton
+              className="icon new-chat"
+              label={t("New chat", "नई चैट")}
+              icon={compact ? MessageSquarePlus : SquarePen}
+              onClick={() => open("create")}
+            />
+          </div>
+        )}
       </div>
     </>
   );

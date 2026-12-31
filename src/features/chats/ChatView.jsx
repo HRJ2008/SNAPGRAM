@@ -40,6 +40,7 @@ import { useEncryptedText, EncryptionSettings } from "../messages/Encryption";
 import { deviceDB } from "../messages/deviceStore";
 import { trustKey } from "../messages/sealed";
 import MessageComposer from "../messages/MessageComposer";
+import { useAndroidBack } from "../../lib/androidBack";
 export default function ChatView({
   covered,
   chat,
@@ -144,6 +145,12 @@ export default function ChatView({
     return updated;
   }
   const [checked, setChecked] = useState(null);
+  useAndroidBack(!covered, () => {
+    if (checked) setChecked(null);
+    else if (search !== null) setSearch(null);
+    else if (context) setContext(null);
+    else exit();
+  }, 1);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   function toggle(id) {
@@ -240,6 +247,7 @@ export default function ChatView({
           </>
         )}
         <IconButton
+          aria-expanded={search !== null}
           icon={search === null ? Search : X}
           label={t("Search messages", "मैसेज खोजें")}
           onClick={() => setSearch(search === null ? "" : null)}
@@ -492,6 +500,7 @@ export default function ChatView({
         <MessageComposer
           key={context?.kind + ":" + context?.message.id}
           attach={db && !secure.trusted ? () => setTool("attach") : null}
+          record={db && secure.trusted === null && !secure.error ? () => setTool("voice") : null}
           signal={signals.signal}
           context={context}
           cancel={() => setContext(null)}
